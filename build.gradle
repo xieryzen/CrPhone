@@ -1,0 +1,34 @@
+plugins { id 'fabric-loom' version '1.14.10' }
+group='id.xiero'
+version = new groovy.json.JsonSlurper().parse(file('resources/fabric.mod.json')).version
+base { archivesName='CrPhone' }
+sourceSets {
+ main {
+  java.srcDirs=['src']
+  resources.srcDirs=['resources']
+ }
+ test { java.srcDirs=['tests'] }
+}
+dependencies {
+ minecraft 'com.mojang:minecraft:1.21.11'
+ mappings 'net.fabricmc:yarn:1.21.11+build.6:v2'
+ modImplementation 'net.fabricmc:fabric-loader:0.18.4'
+ modImplementation 'net.fabricmc.fabric-api:fabric-api:0.141.4+1.21.11'
+}
+java { toolchain.languageVersion=JavaLanguageVersion.of(21) }
+tasks.withType(JavaCompile).configureEach { options.encoding='UTF-8' }
+tasks.register('testCalls', JavaExec) {
+ dependsOn testClasses
+ classpath=sourceSets.test.runtimeClasspath
+ mainClass='id.xiero.crphone.CallTest'
+ enableAssertions=true
+}
+check.dependsOn testCalls
+remapJar { archiveClassifier='' ; archiveVersion="${project.version}+mc1.21.11" }
+tasks.register('testUpdates', JavaExec) {
+ dependsOn testClasses
+ classpath=sourceSets.test.runtimeClasspath
+ mainClass='id.xiero.crphone.UpdateTest'
+ enableAssertions=true
+}
+check.dependsOn testUpdates

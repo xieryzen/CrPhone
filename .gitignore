@@ -1,0 +1,12 @@
+.gradle/
+build/
+out/
+run/
+dev.jar
+CrPhone-*.jar
+*.pem
+*.key
+*.der
+*.sig
+.env*
+dist/
