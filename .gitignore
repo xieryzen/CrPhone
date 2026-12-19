@@ -10,3 +10,5 @@ CrPhone-*.jar
 *.sig
 .env*
 dist/
+
+release3/
