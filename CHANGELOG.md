@@ -1,4 +1,11 @@
 # CrPhone
+## 1.1.0-beta.1 • 18 Desember 2026
+- HUD aktif sambil berjalan, lompat, sprint dan mouse look; panel ketik terpisah.
+- Kamera depan/belakang dengan review foto dan ganti kamera saat panggilan.
+- Kontak manual, online/offline, pesan offline, feed publik/kontak/terpilih, penghapusan posting, penyimpanan atomik.
+- Relay TLS opsional untuk server publik dan lintas server; akun ber-token.
+- Kunci publik updater tertanam, filter versi stabil. Protokol wire2 memerlukan pembaruan bersama.
+
 ## 1.0.0-beta.2 • 18 Desember 2026
 - Pemeriksaan rilis stabil, verifikasi Ed25519 dan SHA-256, backup serta instalasi saat keluar normal.
 

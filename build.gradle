@@ -32,3 +32,20 @@ tasks.register('testUpdates', JavaExec) {
  enableAssertions=true
 }
 check.dependsOn testUpdates
+tasks.register('testHub', JavaExec) {
+ dependsOn testClasses
+ classpath=sourceSets.test.runtimeClasspath
+ mainClass='id.xiero.crphone.HubTest'
+ enableAssertions=true
+}
+check.dependsOn testHub
+tasks.register('relayJar', Jar) {
+ dependsOn classes
+ archiveBaseName='CrPhone-Relay'
+ archiveVersion=project.version
+ from(sourceSets.main.output) {
+  include 'id/xiero/crphone/RelayServer*.class','id/xiero/crphone/Hub*.class','id/xiero/crphone/Calls*.class','id/xiero/crphone/Message.class'
+ }
+ manifest { attributes 'Main-Class':'id.xiero.crphone.RelayServer' }
+}
+assemble.dependsOn relayJar
