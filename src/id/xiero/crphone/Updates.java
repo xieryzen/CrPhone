@@ -14,6 +14,7 @@ import net.fabricmc.loader.api.FabricLoader;
 
 final class Updates {
  static final String ROOT="https://github.com/xieryzen/CrPhone/releases/";
+ static final byte[] RELEASE_KEY=Base64.getDecoder().decode("MCowBQYDK2VwAyEAIb5E9/0/O+NN2fz14OWUWVQbkpI6Y2tstbrIVMrYRJU=");
  static final int LIMIT=8*1024*1024;
  static final String MC="1.21.11";
  static final Set<String> HOSTS=Set.of("github.com","release-assets.githubusercontent.com","objects.githubusercontent.com");
@@ -78,7 +79,8 @@ final class Updates {
   String latest=ROOT+"latest/download/";
   byte[] data=get(latest+"update.txt",256),sig=get(latest+"update.sig",64);
   Path pin=dir.resolve("release.der");
-  byte[] key=Files.exists(pin)?Files.readAllBytes(pin):get(ROOT+"download/v1.0.0-beta.2/release.der",128);
+  byte[] key=RELEASE_KEY;
+  if(Files.exists(pin)&&!MessageDigest.isEqual(Files.readAllBytes(pin),key))throw new SignatureException("Local key mismatch");
   String info=manifest(data,sig,key,version);
   if(!Files.exists(pin))Files.write(pin,key,StandardOpenOption.CREATE_NEW);
   if(info==null)return;
