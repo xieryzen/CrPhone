@@ -24,7 +24,9 @@ public class HubTest {
   clear(h);h.receive("Alice",new Message("dial","Bob"));assert has(b,"ring");
   h.receive("Carol",new Message("accept","Alice"));assert !h.calls.allowed("alice","carol");
   h.receive("Bob",new Message("accept","Alice"));assert h.calls.allowed("alice","bob");
-  b.clear();c.clear();h.receive("Alice",new Message("frame","Bob","","",new byte[28800]));assert has(b,"frame")&&!has(c,"frame");
+  b.clear();c.clear();clear(h);h.receive("Alice",new Message("frame","Bob","","j:1",new byte[120]));assert has(b,"frame")&&b.getLast().aux().equals("j:1")&&!has(c,"frame");
+  b.clear();clear(h);h.receive("Alice",new Message("pcm","Bob","","a:1",new byte[640]));assert has(b,"pcm")&&b.getLast().aux().equals("a:1");
+  b.clear();clear(h);h.receive("Alice",new Message("frame","Bob","","r:2",new byte[28800]));assert has(b,"frame")&&b.getLast().data().length==28800;
   h.leave("Bob");assert !h.calls.allowed("alice","bob");
   h.receive("Alice",new Message("text","Bob","offline message"));assert h.users.get("bob").history().getLast().text().equals("offline message");
   clear(h);h.receive("Carol",new Message("text","Alice","not authorized"));assert has(c,"blocked");
