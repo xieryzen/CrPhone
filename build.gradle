@@ -38,7 +38,13 @@ tasks.register('testHub', JavaExec) {
  mainClass='id.xiero.crphone.HubTest'
  enableAssertions=true
 }
-check.dependsOn testHub
+tasks.register('testFeatures', JavaExec) {
+ dependsOn testClasses
+ classpath=sourceSets.test.runtimeClasspath
+ mainClass='id.xiero.crphone.FeatureTest'
+ enableAssertions=true
+}
+check.dependsOn testHub, testFeatures
 tasks.register('relayJar', Jar) {
  dependsOn classes
  archiveBaseName='CrPhone-Relay'
