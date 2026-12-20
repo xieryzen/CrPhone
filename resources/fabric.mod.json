@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "crphone",
-  "version": "1.1.0-beta.6",
+  "version": "1.1.0-beta.7",
   "name": "CrPhone",
   "authors": [
     "Xiero"
@@ -21,6 +21,9 @@
     "fabricloader": ">=0.18.4",
     "fabric-api": ">=0.141.4",
     "java": ">=21"
+  },
+  "suggests": {
+    "voicechat": ">=2.5.0"
   },
   "mixins": [
     "crphone.mixins.json"

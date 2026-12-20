@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0-beta.7 — 20 Desember 2026
+
+- Menambahkan integrasi opsional **Simple Voice Chat** untuk memakai Opus, jitter buffer, UDP, dan playback audio SVC.
+- Saat SVC tersedia di client dan server, audio Video Call dirutekan privat ke lawan bicara melalui `StaticAudioChannel`; tanpa SVC, fallback audio CrPhone tetap digunakan.
+- Menambahkan service plugin dan regression compile untuk API Simple Voice Chat.
+
 ## 1.1.0-beta.6 — 20 Desember 2026
 
 - Menggunakan audio G.711 μ-law 16 kHz dengan packet 20 ms untuk mengurangi bandwidth dan gangguan saat berbagi koneksi dengan video.
