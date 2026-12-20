@@ -273,7 +273,13 @@ public class Phone implements ClientModInitializer {
      }
     }
    }
-   case "pcm"->{if(audio!=null&&partner.equalsIgnoreCase(w.peer()))audio.enqueue(w.data(),mediaSequence(w.aux()));}
+   case "pcm"->{
+    if(audio!=null&&partner.equalsIgnoreCase(w.peer())){
+     long sequence=mediaSequence(w.aux());
+     if(w.aux().startsWith("u:"))audio.enqueueUlaw(w.data(),sequence);
+     else audio.enqueue(w.data(),sequence);
+    }
+   }
    case "end"->{stop();go(0);notifyUser("Panggilan selesai");}
   }
  }
@@ -482,7 +488,7 @@ public class Phone implements ClientModInitializer {
       if(audio!=a||!a.mic)return;
       String target=partner;if(target.isBlank())return;
       long sequence=audioOutSequence.incrementAndGet();
-      send(new Wire("pcm",target,"","a:"+sequence,b));
+      send(new Wire("pcm",target,"","u:"+sequence,Sound.encodeUlaw(b)));
      });
     }else back();
    }

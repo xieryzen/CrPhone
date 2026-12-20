@@ -130,7 +130,7 @@ final class Hub {
   };
   boolean valid=required>=0&&required==p.data().length;
   if(op.equals("frame"))valid=p.data().length>0&&p.data().length<=Wire.MAX_DATA;
-  if(op.equals("pcm"))valid=p.data().length==640||p.data().length==1600;
+  if(op.equals("pcm"))valid=p.data().length==320||p.data().length==640||p.data().length==1600;
   if(!valid)return;
   long delay=switch(op){case "pcm"->15;case "frame"->130;case "post","dial","sync","avatar","gcreate","ginvite"->1000;case "typing","like","comment"->500;case "location"->1000;case "accept","end"->0;default->200;};
   String limitKey=from+"/"+op;
