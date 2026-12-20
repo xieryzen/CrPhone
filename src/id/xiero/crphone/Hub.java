@@ -17,14 +17,20 @@ final class Hub {
  static String id(String s){return s.toLowerCase(Locale.ROOT);}
  static boolean validName(String s){return s.matches("[a-zA-Z0-9_]{1,16}");}
  static void limit(Deque<?> q,int max){while(q.size()>max)q.removeFirst();}
+ synchronized boolean register(String name){
+  if(!validName(name))return false;
+  String k=id(name);
+  if(users.containsKey(k))return true;
+  if(users.size()>=USERS)return false;
+  users.put(k,new User(name,new TreeSet<>(),new ArrayDeque<>()));save();
+  for(String onlineName:online.keySet())directory(onlineName);
+  return true;
+ }
  synchronized boolean join(String name,Consumer<Message> sink){
   if(!validName(name))return false;
   String k=id(name);
   if(online.containsKey(k))return false;
-  if(!users.containsKey(k)){
-   if(users.size()>=USERS)return false;
-   users.put(k,new User(name,new TreeSet<>(),new ArrayDeque<>()));save();
-  }
+  if(!register(name))return false;
   online.put(k,sink);sync(k);for(String x:online.keySet())directory(x);return true;
  }
  synchronized void leave(String name){
