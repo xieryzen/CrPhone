@@ -12,7 +12,7 @@ on:
 
 permissions:
   contents: write
-  issues: write
+  pull-requests: write
 
 env:
   RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
@@ -42,7 +42,7 @@ jobs:
           set -o pipefail
           bash gradlew build --stacktrace --info 2>&1 | tee build.log
 
-      - name: Publish build log to the release issue when the build fails
+      - name: Publish build log to the pull request when the build fails
         if: steps.build.outcome != 'success'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -54,7 +54,8 @@ jobs:
             tail -c 60000 build.log
             echo '```'
           } > build-report.md
-          gh issue comment 1 --repo "${{ github.repository }}" --body-file build-report.md
+          cat build-report.md >> "$GITHUB_STEP_SUMMARY"
+          gh pr comment 1 --repo "${{ github.repository }}" --body-file build-report.md
 
       - name: Stop after a failed build
         if: steps.build.outcome != 'success'
