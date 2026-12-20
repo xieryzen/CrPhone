@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0-beta.5 — 20 Desember 2026
+
+- Menaikkan capture Video Call menjadi **854×480 (480p)** dengan kompresi JPEG adaptif dan tampilan remote 320×180.
+- Membatasi ukuran packet video agar audio tetap mendapat ruang pada koneksi yang sama.
+- Menambah buffer audio dan mempercepat polling playback untuk mengurangi suara kresek/putus-putus.
+- Mempertahankan fallback ke kualitas JPEG lebih rendah saat frame 480p terlalu besar.
+
 ## 1.1.0-beta.4 — 20 Desember 2026
 
 - Mengurangi patah-patah audio dengan potongan PCM 20 ms, antrean playback lebih besar, pre-buffer singkat, dan sequence packet.

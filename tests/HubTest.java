@@ -25,6 +25,7 @@ public class HubTest {
   h.receive("Carol",new Message("accept","Alice"));assert !h.calls.allowed("alice","carol");
   h.receive("Bob",new Message("accept","Alice"));assert h.calls.allowed("alice","bob");
   b.clear();c.clear();clear(h);h.receive("Alice",new Message("frame","Bob","","j:1",new byte[120]));assert has(b,"frame")&&b.getLast().aux().equals("j:1")&&!has(c,"frame");
+  b.clear();clear(h);h.receive("Alice",new Message("frame","Bob","","j:large",new byte[131072]));assert has(b,"frame")&&b.getLast().data().length==131072;
   b.clear();clear(h);h.receive("Alice",new Message("pcm","Bob","","a:1",new byte[640]));assert has(b,"pcm")&&b.getLast().aux().equals("a:1");
   b.clear();clear(h);h.receive("Alice",new Message("frame","Bob","","r:2",new byte[28800]));assert has(b,"frame")&&b.getLast().data().length==28800;
   h.leave("Bob");assert !h.calls.allowed("alice","bob");

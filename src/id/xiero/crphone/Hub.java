@@ -129,10 +129,10 @@ final class Hub {
    case "sync","text","dial","accept","end","add","remove","delete","gcreate","ginvite","gaccept","gdecline","grename","gleave","ginfo","block","unblock","like","comment","typing","location"->0;default->-1;
   };
   boolean valid=required>=0&&required==p.data().length;
-  if(op.equals("frame"))valid=p.data().length>0&&p.data().length<=28800;
+  if(op.equals("frame"))valid=p.data().length>0&&p.data().length<=Wire.MAX_DATA;
   if(op.equals("pcm"))valid=p.data().length==640||p.data().length==1600;
   if(!valid)return;
-  long delay=switch(op){case "pcm"->15;case "frame"->100;case "post","dial","sync","avatar","gcreate","ginvite"->1000;case "typing","like","comment"->500;case "location"->1000;case "accept","end"->0;default->200;};
+  long delay=switch(op){case "pcm"->15;case "frame"->130;case "post","dial","sync","avatar","gcreate","ginvite"->1000;case "typing","like","comment"->500;case "location"->1000;case "accept","end"->0;default->200;};
   String limitKey=from+"/"+op;
   if(now<cooldown.getOrDefault(limitKey,0L))return;
   cooldown.put(limitKey,now+delay);
