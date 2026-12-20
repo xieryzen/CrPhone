@@ -13,7 +13,7 @@ final class Sound {
  volatile int volume=80;
  volatile boolean ringing;
  volatile int ringGeneration;
- final ArrayBlockingQueue<Chunk> queue=new ArrayBlockingQueue<>(64);
+ final ArrayBlockingQueue<Chunk> queue=new ArrayBlockingQueue<>(80);
  final Consumer<String> report;
  volatile boolean prebuffer;
  volatile long prebufferUntil;
@@ -28,7 +28,7 @@ final class Sound {
       if(queue.size()<3&&System.nanoTime()<prebufferUntil){Thread.sleep(10);continue;}
       prebuffer=false;
      }
-     Chunk chunk=queue.poll(40,TimeUnit.MILLISECONDS);
+     Chunk chunk=queue.poll(25,TimeUnit.MILLISECONDS);
      if(chunk==null||!active)continue;
      if(chunk.sequence()>=0&&chunk.sequence()<=lastPlayed)continue;
      if(chunk.sequence()>=0)lastPlayed=chunk.sequence();
@@ -61,7 +61,7 @@ final class Sound {
   var chunk=new Chunk(sequence,data);
   while(!queue.offer(chunk))queue.poll();
  }
- void resetPlayback(){queue.clear();lastPlayed=-1;prebuffer=true;prebufferUntil=System.nanoTime()+150_000_000L;}
+ void resetPlayback(){queue.clear();lastPlayed=-1;prebuffer=true;prebufferUntil=System.nanoTime()+180_000_000L;}
  void playTone(int freq){
   if(!active)return;
   for(int k=0;k<3;k++)enqueue(toneChunk(freq,800,volume),-1);
