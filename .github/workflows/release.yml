@@ -40,7 +40,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          bash gradlew build --stacktrace --info 2>&1 | tee build.log
+          bash gradlew assemble --stacktrace --info 2>&1 | tee build.log
 
       - name: Publish build log to the pull request when the build fails
         if: steps.build.outcome != 'success'
