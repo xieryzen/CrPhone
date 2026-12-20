@@ -26,14 +26,18 @@ pack=out/f'CrPhone-{version}.mrpack'
 with zipfile.ZipFile(pack,'w',zipfile.ZIP_DEFLATED) as z:
     z.writestr('modrinth.index.json',json.dumps(index,indent=2))
     z.write(jar,'overrides/mods/'+jar.name)
-readme='''CrPhone by Xiero — Minecraft Java 1.21.11 / Fabric / Java 21
-1. Extract this ZIP.
-2. Import the included .mrpack into Modrinth App or Prism Launcher. It installs Fabric, Fabric API and Simple Voice Chat from official sources.
-3. For manual installation, put the included CrPhone JAR in your mods folder and run install-dependencies.ps1 (Windows) or install-dependencies.py (Python 3).
-   Select the actual instance mods directory. Install Fabric Loader 0.18.4 or newer if needed.
-4. The server needs the same three mods. Configure Simple Voice Chat UDP (default 24454).
-5. Remove old versions manually before launching, after backing up. Do not mix versions.
-Simple Voice Chat by henkelmax is fetched from Modrinth, not redistributed here.
+readme='''CrPhone oleh Xiero — Minecraft Java 1.21.11 / Fabric / Java 21
+1. Ekstrak ZIP ini.
+2. Impor .mrpack ke Modrinth App atau Prism Launcher. Dependensi diunduh dari sumber resmi.
+3. Manual: salin JAR CrPhone ke folder mods instance, jalankan install-dependencies.ps1 (Windows) atau install-dependencies.py (Python 3).
+   Pilih folder mods yang benar. Pasang Fabric Loader 0.18.4 atau lebih baru jika diperlukan.
+4. Server membutuhkan tiga mod yang sama. Atur UDP Simple Voice Chat (default 24454).
+5. Backup lalu keluarkan JAR versi lama sebelum startup. Jangan campur versi.
+6. Tekan Z untuk membuka HP, V untuk setelan Simple Voice Chat.
+7. Tema > G > Video: pilih Auto, 480p/30, 720p/30, 720p/60 atau 1080p/60.
+   FPS dan kualitas aktual bergantung perangkat, shader, dan jaringan.
+Panduan lengkap: https://github.com/xieryzen/CrPhone/blob/main/README.md
+Simple Voice Chat oleh henkelmax diunduh dari Modrinth, bukan didistribusikan ulang.
 '''
 py='''import hashlib,json,pathlib,urllib.request
 base=pathlib.Path(__file__).resolve().parent
