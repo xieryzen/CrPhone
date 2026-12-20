@@ -10,6 +10,44 @@ import javax.imageio.stream.*;
 final class Media {
  static final int WIDTH=1920,HEIGHT=1080,PHOTO_LIMIT=2*1024*1024,WIRE_LIMIT=131072,VIDEO_BUDGET=98304;
  static final int LEGACY=28800;
+ // Motion JPEG remains compatible with the existing wire format. 48 KiB x 60 ~= 24 Mbit/s max.
+ static final int STREAM_BUDGET=49152;
+ enum Profile {
+  PERFORMANCE("480p/30",854,30), BALANCED("720p/30",1280,30),
+  HIGH("720p/60",1280,60), ULTRA("1080p/60",1920,60);
+  final String label; final int width,fps;
+  Profile(String label,int width,int fps){this.label=label;this.width=width;this.fps=fps;}
+ }
+ static final class Stream {
+  int mode=0,tier=1,bad=0,good=0; // 0 = Auto
+  long next=0;
+  Profile profile(){return Profile.values()[mode==0?tier:mode-1];}
+  String label(){return mode==0?"Auto ("+profile().label+")":profile().label;}
+  void reset(){tier=1;bad=good=0;next=0;}
+  void cycle(){mode=(mode+1)%5;reset();}
+  boolean due(long ns){
+   long interval=1_000_000_000L/profile().fps;
+   if(ns+500_000L<next)return false;
+   next=next==0||ns-next>interval?ns+interval:next+interval;
+   return true;
+  }
+  void feedback(int fps){
+   if(mode!=0)return;
+   int target=profile().fps;
+   if(fps<target*0.75){good=0;if(++bad>=2){tier=Math.max(0,tier-1);bad=0;}}
+   else if(fps>=target*0.90){bad=0;if(++good>=4){tier=Math.min(3,tier+1);good=0;}}
+   else {bad=good=0;}
+  }
+ }
+ static byte[] stream(BufferedImage image,int budget){
+  // Single fast attempt for normal frames, at most three attempts per resolution.
+  for(float q:new float[]{.73f,.55f,.38f}){
+   byte[] b=jpeg(image,q);if(b!=null&&b.length<=budget)return b;
+  }
+  int w=Math.min(854,image.getWidth()),h=Math.max(1,Math.round(image.getHeight()*w/(float)image.getWidth()));
+  if(w==image.getWidth())return null;
+  byte[] b=jpeg(scale(image,w,h),.50f);return b!=null&&b.length<=budget?b:null;
+ }
  record Size(int width,int height){}
  static boolean legacy(byte[] b){return b!=null&&b.length==LEGACY&&!isJpeg(b);}
  static boolean isJpeg(byte[] b){return b!=null&&b.length>=4&&(b[0]&255)==255&&(b[1]&255)==216&&(b[b.length-2]&255)==255&&(b[b.length-1]&255)==217;}

@@ -130,14 +130,15 @@ final class Hub {
   var u=users.get(from);long now=System.currentTimeMillis();
   int required=switch(op){
    case "photo","post","avatar"->-4;case "frame"->-2;case "pcm"->-3;
-   case "sync","text","dial","accept","end","add","remove","delete","gcreate","ginvite","gaccept","gdecline","grename","gleave","ginfo","block","unblock","like","comment","typing","location"->0;default->-1;
+   case "sync","text","dial","accept","end","add","remove","delete","gcreate","ginvite","gaccept","gdecline","grename","gleave","ginfo","block","unblock","like","comment","typing","location","vstat"->0;default->-1;
   };
   boolean valid=required>=0&&required==p.data().length;
   if(required==-4)valid=Media.validPhoto(p.data(),Wire.MAX_DATA);
-  if(op.equals("frame"))valid=p.data().length>0&&p.data().length<=Wire.MAX_DATA;
+  if(op.equals("frame"))valid=p.data().length>0&&p.data().length<=Media.VIDEO_BUDGET;
   if(op.equals("pcm"))valid=p.data().length==320||p.data().length==640||p.data().length==1600;
+  if(op.equals("vstat"))valid=valid&&p.text().matches("[0-9]{1,2}")&&Integer.parseInt(p.text())<=60;
   if(!valid)return;
-  long delay=switch(op){case "pcm"->15;case "frame"->45;case "post","dial","sync","avatar","gcreate","ginvite"->1000;case "typing","like","comment"->500;case "location"->1000;case "accept","end"->0;default->200;};
+  long delay=switch(op){case "pcm"->15;case "frame"->14;case "vstat"->850;case "post","dial","sync","avatar","gcreate","ginvite"->1000;case "typing","like","comment"->500;case "location"->1000;case "accept","end"->0;default->200;};
   String limitKey=from+"/"+op;
   if(now<cooldown.getOrDefault(limitKey,0L))return;
   cooldown.put(limitKey,now+delay);
@@ -333,7 +334,7 @@ final class Hub {
     send(to,new Message("ring",u.name()));send(from,new Message("wait",name(to)));
    }
    case "accept"->{if(calls.accept(from,to,now)){send(to,new Message("live",u.name()));send(from,new Message("live",name(to)));}}
-   case "frame","pcm"->{if(calls.allowed(from,to))send(to,new Message(op,u.name(),"",p.aux(),p.data()));}
+   case "frame","pcm","vstat"->{if(calls.allowed(from,to))send(to,new Message(op,u.name(),op.equals("vstat")?text:"",p.aux(),p.data()));}
    case "photo","text"->{
     if(!u.contacts().contains(to)||!users.get(to).contacts().contains(from)||isBlocked(from,to)){send(from,new Message("blocked",name(to)));return;}
     if(op.equals("text")&&text.isBlank())return;
