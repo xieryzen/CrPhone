@@ -1,3 +1,5 @@
+> **BARU — Instalasi paling mudah tanpa impor modpack:** [Unduh EasyInstall ZIP](https://github.com/xieryzen/CrPhone/releases/download/v1.1.0-beta.10/CrPhone-1.1.0-beta.10-EasyInstall.zip). Ekstrak ZIP; client Windows klik `INSTALL-CLIENT.bat`, pilih folder mods lalu konfirmasi Y. Server/Pterodactyl klik `SIAPKAN-SERVER.bat` (Linux/macOS: `python3 SIAPKAN-SERVER.py`), lalu upload tiga JAR dari `server-mods/` ke `mods/` setelah stop dan backup server. Fabric API dan Simple Voice Chat diunduh dari Modrinth dan diverifikasi checksum. Internet, Fabric 1.21.11 dan Java 21 diperlukan. Panduan Complete ZIP dan .mrpack di bawah adalah alternatif.
+
 <p align="center">
   <img src="docs/previews/crphone-hero.png" alt="CrPhone — smartphone Minecraft, target 1080p 60 FPS" width="100%" />
 </p>
