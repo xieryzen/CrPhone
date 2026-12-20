@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0-beta.11 — 20 Desember 2026
+- Menahan layar panggilan saat menunggu jawaban; klik kedua tidak membatalkan panggilan.
+- Kamera POV baru aktif setelah panggilan diterima; menyembunyikan HP atau membuka menu lain tidak mengakhiri panggilan. Video dijeda saat HUD tersembunyi.
+- Delete khusus mengakhiri panggilan; penanganan server tidak merespons, kontak offline dan audio belum siap.
+- Perlu uji multiplayer langsung.
+
 ## 1.1.0-beta.10 — 20 Desember 2026
 - Target streaming hingga 1080p/60 FPS dengan profil Auto, Performance, Balanced, High dan Ultra.
 - Umpan balik FPS penerima, pembatasan paket, pengaturan kualitas tersimpan dan indikator resolusi/FPS masuk.
@@ -78,3 +84,4 @@
 - Rilis uji pertama untuk Fabric 1.21.11 dengan akses tombol, tema, tampilan phone terpusat, dan mode berjalan.
 - Menambahkan pesan langsung, lampiran foto, kamera, galeri, dan feed sesi.
 - Menambahkan panggilan dua pemain dengan POV game dan audio mic opsional.
+
