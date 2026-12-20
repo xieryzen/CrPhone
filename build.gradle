@@ -60,8 +60,16 @@ tasks.register('relayJar', Jar) {
  archiveBaseName='CrPhone-Relay'
  archiveVersion=project.version
  from(sourceSets.main.output) {
-  include 'id/xiero/crphone/RelayServer*.class','id/xiero/crphone/Hub*.class','id/xiero/crphone/Calls*.class','id/xiero/crphone/Message.class'
+  include 'id/xiero/crphone/RelayServer*.class','id/xiero/crphone/Hub*.class','id/xiero/crphone/Calls*.class','id/xiero/crphone/Message.class','id/xiero/crphone/Media*.class'
  }
  manifest { attributes 'Main-Class':'id.xiero.crphone.RelayServer' }
 }
 assemble.dependsOn relayJar
+
+tasks.register('testMedia', JavaExec) {
+ dependsOn testClasses
+ classpath=sourceSets.test.runtimeClasspath
+ mainClass='id.xiero.crphone.MediaTest'
+ enableAssertions=true
+}
+check.dependsOn testMedia
