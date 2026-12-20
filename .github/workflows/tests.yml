@@ -26,4 +26,4 @@ jobs:
           cache: gradle
 
       - name: Run regression tests
-        run: bash gradlew testCalls testUpdates testHub testFeatures --stacktrace
+        run: bash gradlew testCalls testUpdates testHub testFeatures testAudio --stacktrace
