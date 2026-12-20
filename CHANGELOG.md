@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0-beta.6 — 20 Desember 2026
+
+- Menggunakan audio G.711 μ-law 16 kHz dengan packet 20 ms untuk mengurangi bandwidth dan gangguan saat berbagi koneksi dengan video.
+- Menambahkan playback clock yang terus berjalan, silence concealment, dan buffer lebih panjang agar audio tidak berderak ketika packet terlambat.
+- Menambahkan regression test codec audio.
+
 ## 1.1.0-beta.5 — 20 Desember 2026
 
 - Menaikkan capture Video Call menjadi **854×480 (480p)** dengan kompresi JPEG adaptif dan tampilan remote 320×180.
