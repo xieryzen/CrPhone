@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0-beta.4 — 20 Desember 2026
+
+- Memperbaiki klik kiri/kanan/tengah pada HUD phone di sebagian setup Fabric/Prism dengan fallback pembacaan tombol mouse langsung.
+- Mempertahankan kompatibilitas dengan kontrol mouse dan mixin input yang sudah ada.
+
+
 ## 1.1.0-beta.3 — 20 Desember 2026
 
 - Menambahkan fitur sosial: chat grup, undangan, like, komentar, indikator sedang mengetik, blokir, dan avatar.
