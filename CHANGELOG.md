@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0-beta.4 — 20 Desember 2026
+
+- Mengurangi patah-patah audio dengan potongan PCM 20 ms, antrean playback lebih besar, pre-buffer singkat, dan sequence packet.
+- Menambahkan kompresi JPEG serta pengodean video di thread terpisah agar capture tidak membebani render Minecraft.
+- Menaikkan target video menjadi sekitar 8 FPS dan membuang frame lama saat decoder tertinggal.
+- Mempertahankan protokol `wire2` dan mendukung packet media versi lama saat transisi.
+
 ## 1.1.0-beta.3 — 20 Desember 2026
 
 - Menambahkan fitur sosial: chat grup, undangan, like, komentar, indikator sedang mengetik, blokir, dan avatar.
