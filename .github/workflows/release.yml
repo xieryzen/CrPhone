@@ -8,7 +8,7 @@ on:
       release_tag:
         description: Release tag to receive the built assets
         required: true
-        default: v1.1.0-beta.8
+        default: v1.1.0-beta.9
 
 permissions:
   contents: write
@@ -68,10 +68,13 @@ jobs:
         if: steps.build.outcome != 'success'
         run: exit 1
 
+      - name: Build complete client pack
+        run: python3 scripts/package_client.py
+
       - name: Generate checksums
-        run: sha256sum build/libs/*.jar > SHA256SUMS
+        run: sha256sum build/libs/*.jar build/libs/*.mrpack build/libs/*-Complete.zip > SHA256SUMS
 
       - name: Upload release assets
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$RELEASE_TAG" build/libs/*.jar SHA256SUMS --clobber
+        run: gh release upload "$RELEASE_TAG" build/libs/*.jar build/libs/*.mrpack build/libs/*-Complete.zip SHA256SUMS --clobber
