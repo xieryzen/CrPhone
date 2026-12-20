@@ -1,10 +1,12 @@
+<p align="center">
+  <img src="docs/previews/crphone-hero.png" alt="CrPhone — smartphone Minecraft, target 1080p 60 FPS" width="100%" />
+</p>
+
 # CrPhone 1.1.0-beta.10
 
 **CrPhone** adalah mod smartphone untuk **Minecraft Java 1.21.11 + Fabric**. Mod ini menyediakan chat, foto, feed sosial, grup, berbagi lokasi, dan Video Call langsung dari dalam game tanpa item tambahan.
 
-![Preview tampilan CrPhone](CrPhone-preview.png)
-
-*Preview tampilan HUD CrPhone di dalam Minecraft.*
+[Unduh Complete ZIP](https://github.com/xieryzen/CrPhone/releases/download/v1.1.0-beta.10/CrPhone-1.1.0-beta.10-Complete.zip) · [Semua rilis](https://github.com/xieryzen/CrPhone/releases) · [Panduan pemasangan](#pemasangan) · [Galeri preview](#galeri-preview)
 
 > Versi beta oleh **Xiero**. Gunakan paket Complete untuk pemasangan pertama; semua pemain dan server harus memakai versi yang sama.
 
@@ -19,6 +21,31 @@
 - Berbagi lokasi Minecraft dan peta pin di dalam game.
 - **Video Call** dengan dering, terima/tolak, POV game, audio, timer, riwayat panggilan, dan integrasi opsional Simple Voice Chat.
 - Empat tema tampilan, pengaturan volume speaker, dan mode kualitas video.
+
+## Galeri preview
+
+Berikut 14 contoh layar CrPhone dalam tujuh panel, dirender sebagai **ilustrasi UI berdasarkan kode beta.10**. Nama pemain, foto, lokasi, dan angka FPS adalah contoh. Bukan screenshot pengujian multiplayer; tampilan font dan hasil render dalam game dapat berbeda.
+
+![HUD dan daftar kontak](docs/previews/01-hud-dan-kontak.png)
+
+![Video call dan pengaturan kualitas](docs/previews/02-video-dan-kualitas.png)
+
+![Kamera belakang dan selfie](docs/previews/03-kamera-dan-selfie.png)
+
+![Hasil foto dan galeri lokal](docs/previews/04-foto-dan-galeri.png)
+
+![Pesan pribadi dan feed sosial](docs/previews/05-pesan-dan-feed.png)
+
+![Chat grup dan peta koordinat](docs/previews/06-grup-dan-peta.png)
+
+![Tema dan riwayat pesan](docs/previews/07-tema-dan-riwayat.png)
+
+<details>
+<summary>Preview HUD versi awal</summary>
+
+![Preview HUD versi awal CrPhone](CrPhone-preview.png)
+
+</details>
 
 ## Pemasangan
 
@@ -61,7 +88,7 @@ Tidak mendukung Bedrock, Forge, NeoForge, Paper atau Spigot sebagai mod server. 
 
 ### Upgrade dan rollback
 
-Stop server/client, backup data, ganti JAR lama dengan versi baru, lalu start kembali. Backup data server berada di folder world/crphone dan data client di config/crphone. Jangan downgrade tanpa backup. Auto-update bawaan hanya menangani JAR CrPhone yang kompatibel dan terverifikasi sesuai konfigurasinya; dependensi Fabric API/SVC tetap dikelola melalui launcher atau installer. Jangan mengandalkan auto-update untuk menambah dependensi yang belum terpasang.
+Stop server/client, backup data, ganti JAR lama dengan versi baru, lalu start kembali. Backup data server berada di folder world/crphone dan data client di config/crphone. Jangan downgrade tanpa backup. Khusus beta.10, lakukan upgrade manual. Updater bawaan hanya menerima manifest Ed25519 versi stabil yang terverifikasi; dependensi Fabric API/SVC tetap dikelola melalui launcher atau installer. Jangan mengandalkan auto-update untuk menambah dependensi yang belum terpasang.
 
 ## Transport komunikasi
 
@@ -184,3 +211,4 @@ Output berada di `build/libs/`. Lihat [`CHANGELOG.md`](CHANGELOG.md) dan [`RELAY
 ## Lisensi
 
 CrPhone menggunakan lisensi MIT dan tidak memakai kode atau aset HandyPhone.
+
