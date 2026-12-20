@@ -28,7 +28,7 @@ jobs:
       - name: Run regression tests
         id: tests
         continue-on-error: true
-        run: bash gradlew testCalls testUpdates testHub testFeatures testAudio --stacktrace --info 2>&1 | tee regression.log
+        run: bash gradlew testCalls testUpdates testHub testFeatures testAudio testMedia --stacktrace --info 2>&1 | tee regression.log
 
       - name: Upload regression log when tests fail
         if: steps.tests.outcome != 'success'
