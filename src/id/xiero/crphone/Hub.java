@@ -129,14 +129,15 @@ final class Hub {
   String from=id(username),to=id(p.peer()),op=p.op();if(!online.containsKey(from))return;
   var u=users.get(from);long now=System.currentTimeMillis();
   int required=switch(op){
-   case "photo","post","avatar"->28800;case "frame"->-2;case "pcm"->-3;
+   case "photo","post","avatar"->-4;case "frame"->-2;case "pcm"->-3;
    case "sync","text","dial","accept","end","add","remove","delete","gcreate","ginvite","gaccept","gdecline","grename","gleave","ginfo","block","unblock","like","comment","typing","location"->0;default->-1;
   };
   boolean valid=required>=0&&required==p.data().length;
+  if(required==-4)valid=Media.validPhoto(p.data(),Wire.MAX_DATA);
   if(op.equals("frame"))valid=p.data().length>0&&p.data().length<=Wire.MAX_DATA;
   if(op.equals("pcm"))valid=p.data().length==320||p.data().length==640||p.data().length==1600;
   if(!valid)return;
-  long delay=switch(op){case "pcm"->15;case "frame"->130;case "post","dial","sync","avatar","gcreate","ginvite"->1000;case "typing","like","comment"->500;case "location"->1000;case "accept","end"->0;default->200;};
+  long delay=switch(op){case "pcm"->15;case "frame"->45;case "post","dial","sync","avatar","gcreate","ginvite"->1000;case "typing","like","comment"->500;case "location"->1000;case "accept","end"->0;default->200;};
   String limitKey=from+"/"+op;
   if(now<cooldown.getOrDefault(limitKey,0L))return;
   cooldown.put(limitKey,now+delay);
@@ -376,7 +377,7 @@ final class Hub {
    int p=count(i,POSTS);for(int j=0;j<p;j++)posts.add(Message.read(i));
    try{
     int bc=count(i,USERS);for(int j=0;j<bc;j++){String user=i.readUTF();int c=count(i,USERS);Set<String> s=new TreeSet<>();for(int k=0;k<c;k++)s.add(i.readUTF());blocked.put(user,s);}
-    int ac=count(i,USERS);for(int j=0;j<ac;j++){String user=i.readUTF();int len=i.readInt();if(len!=0&&len!=28800)throw new IOException("Invalid avatar");byte[] a=new byte[len];i.readFully(a);if(len>0)avatars.put(user,a);}
+    int ac=count(i,USERS);for(int j=0;j<ac;j++){String user=i.readUTF();int len=i.readInt();if(len<0||len>Wire.MAX_DATA)throw new IOException("Invalid avatar");byte[] a=new byte[len];i.readFully(a);if(len>0)avatars.put(user,a);}
     int gc=count(i,GROUPS);for(int j=0;j<gc;j++){String gname=i.readUTF();String owner=i.readUTF();int mc=count(i,USERS);LinkedHashSet<String> members=new LinkedHashSet<>();for(int k=0;k<mc;k++)members.add(i.readUTF());groups.put(id(gname),new Group(gname,owner,members));}
     int lc=count(i,USERS);for(int j=0;j<lc;j++){String pid=i.readUTF();int c=count(i,USERS);Set<String> s=new TreeSet<>();for(int k=0;k<c;k++)s.add(i.readUTF());likes.put(pid,s);}
     int cc=count(i,USERS);for(int j=0;j<cc;j++){String pid=i.readUTF();int c=count(i,COMMENTS);Deque<Message> dq=new ArrayDeque<>();for(int k=0;k<c;k++)dq.addLast(Message.read(i));comments.put(pid,dq);}
