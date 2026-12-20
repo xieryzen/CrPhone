@@ -1,4 +1,8 @@
 # CrPhone
+## 1.1.0-beta.3 • 20 Desember 2026
+- Release revisi sosial dan Video Call: chat grup, undangan, reaksi, komentar, indikator mengetik, blokir, avatar, berbagi lokasi, peta pin, setelan, galeri bertanggal, dering panggilan, timer durasi, dan riwayat panggilan.
+- Menambahkan regression test `FeatureTest` untuk grup, reaksi, komentar, lokasi, avatar, dan persistence.
+
 ## 1.1.0-beta.2 • 20 Desember 2026
 - Menambah fitur sosial ala HandyPhone: chat grup dengan undangan, avatar foto, reaksi suka dan komentar feed, blokir kontak, indikator sedang mengetik, berbagi pin XYZ, dan setelan volume.
 - Menyimpan metadata tanggal serta posisi XYZ pada galeri lokal dan mendukung foto profil dari hasil kamera.
