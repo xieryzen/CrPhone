@@ -25,6 +25,16 @@ import net.minecraft.util.Identifier;
 public class Phone implements ClientModInitializer {
  static Phone INSTANCE;
  final Map<String,String> directory=new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+ final Map<String,byte[]> avatars=new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+ final Set<String> blockedNames=new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+ final Map<String,String> groups=new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+ final Map<String,Integer> groupCounts=new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+ final Map<String,Set<String>> groupMembers=new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+ final Set<String> invites=new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+ final Map<String,Integer> likes=new HashMap<>();
+ final Map<String,Boolean> liked=new HashMap<>();
+ final Map<String,List<String>> comments=new HashMap<>();
+ final Map<String,String> locations=new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
  Relay relay;
  String myName="",transport="";
  Path gallery;
@@ -34,16 +44,21 @@ public class Phone implements ClientModInitializer {
  final MinecraftClient mc=MinecraftClient.getInstance();
  final List<Wire> feed=new ArrayList<>(),inbox=new ArrayList<>();
  final List<byte[]> photos=new ArrayList<>();
+ final List<LocalPhotos.Photo> photoMeta=new ArrayList<>();
  final Identifier textureId=Identifier.of("crphone","display");
  NativeImageBackedTexture texture;
  byte[] shown,preview,remote,attachment;
  String peer="",partner="",draft="",status="",notice="";
+ String activeGroup="",commentPost="",typingName="";
+ int editorMode;
  int app,idx,sel,accent,session;
+ long callStarted,typingUntil,lastTyping;
+ int speakerVolume=80;
  long next,until,opened;
  boolean big,walking,capturing,snap;
  Sound audio;
  KeyBinding key;
- final String[] apps={"Pesan","Panggil","Kamera","Galeri","Feed","Tema","Kontak"};
+ final String[] apps={"Pesan","Panggil","Kamera","Galeri","Feed","Tema","Kontak","Grup","Peta"};
  final int[] colors={0xffed4266,0xff16b6ab,0xff9474f7,0xff398ced};
  final int white=0xfff7f7ff,dim=0xffb3bfd7;
  long now(){return System.currentTimeMillis();}
@@ -59,12 +74,29 @@ public class Phone implements ClientModInitializer {
   else if(!active&&cameraMode)restoreCamera();
  }
  void flipCamera(){if(!cameraMode)return;selfie=!selfie;mc.options.setPerspective(selfie?Perspective.THIRD_PERSON_FRONT:Perspective.FIRST_PERSON);preview=null;next=now()+350;}
- void savePhotos(){if(gallery!=null)try{LocalPhotos.write(gallery,photos);}catch(Exception e){notifyUser("Galeri gagal disimpan");}}
+ void savePhotos(){if(gallery!=null)try{
+  while(photoMeta.size()<photos.size())photoMeta.add(new LocalPhotos.Photo(photos.get(photoMeta.size()),now(),0,0,0));
+  while(photoMeta.size()>photos.size())photoMeta.remove(photoMeta.size()-1);
+  LocalPhotos.writePhotos(gallery,photoMeta);
+ }catch(Exception e){notifyUser("Galeri gagal disimpan");}}
+ void addPhoto(byte[] photo){
+  if(photo==null||photo.length!=28800)return;
+  int x=mc.player==null?0:mc.player.getBlockX(),y=mc.player==null?0:mc.player.getBlockY(),z=mc.player==null?0:mc.player.getBlockZ();
+  photos.add(0,photo);photoMeta.add(0,new LocalPhotos.Photo(photo,now(),x,y,z));
+  while(photos.size()>32){photos.remove(photos.size()-1);if(!photoMeta.isEmpty())photoMeta.remove(photoMeta.size()-1);}
+ }
+ String locationText(){
+  if(mc.player==null)return "";
+  return mc.player.getBlockX()+","+mc.player.getBlockY()+","+mc.player.getBlockZ();
+ }
  void join(){
   reset();myName=mc.player==null?"":mc.player.getGameProfile().name();
   try{
    Path dir=FabricLoader.getInstance().getConfigDir().resolve("crphone");
-   if(mc.player!=null){gallery=dir.resolve("gallery-"+mc.player.getUuid()+".bin");photos.addAll(LocalPhotos.read(gallery));}
+   if(mc.player!=null){
+    gallery=dir.resolve("gallery-"+mc.player.getUuid()+".bin");
+    for(var photo:LocalPhotos.readPhotos(gallery)){photos.add(photo.data());photoMeta.add(photo);}
+   }
    if(ClientPlayNetworking.canSend(Wire.ID)){transport="server";send(new Wire("sync",""));return;}
    var config=Relay.config(dir);
    if(Boolean.parseBoolean(config.getProperty("enabled","false"))){
@@ -126,11 +158,47 @@ public class Phone implements ClientModInitializer {
   switch(w.op()){
    case "dirclear"->directory.clear();
    case "contact"->directory.put(w.peer(),w.text());
+   case "gclear"->{groups.clear();groupCounts.clear();groupMembers.clear();}
+   case "group"->{
+    groups.put(w.peer(),w.text());
+    try{groupCounts.put(w.peer(),Integer.parseInt(w.aux()));}catch(Exception e){groupCounts.put(w.peer(),0);}
+    groupMembers.computeIfAbsent(w.peer(),k->new TreeSet<>(String.CASE_INSENSITIVE_ORDER));
+   }
+   case "gmember"->{
+    groupMembers.computeIfAbsent(w.peer(),k->new TreeSet<>(String.CASE_INSENSITIVE_ORDER)).add(w.text());
+   }
+   case "ginvite"->{
+    invites.add(w.peer());add(inbox,w,64);notifyUser("Undangan grup: "+w.peer());
+   }
+   case "gcreated"->{groups.put(w.peer(),w.text());groupCounts.put(w.peer(),1);notifyUser("Grup dibuat: "+w.peer());}
+   case "gjoined"->{notifyUser(w.text()+" bergabung ke "+w.peer());}
+   case "grenamed"->{groups.remove(w.text());groups.put(w.peer(),w.peer());notifyUser("Nama grup diubah");}
+   case "gleft"->{
+    if(w.text().equalsIgnoreCase(myName)){groups.remove(w.peer());groupCounts.remove(w.peer());groupMembers.remove(w.peer());notifyUser("Keluar dari "+w.peer());}
+    else notifyUser(w.text()+" keluar dari "+w.peer());
+   }
+   case "blockclear"->blockedNames.clear();
+   case "block"->{blockedNames.add(w.peer());notifyUser("Diblokir: "+w.peer());}
+   case "unblock"->{blockedNames.remove(w.peer());notifyUser("Buka blokir: "+w.peer());}
+   case "avatarclear"->avatars.clear();
+   case "avatar"->avatars.put(w.peer(),w.data());
+   case "like"->{
+    likes.put(w.aux(),parseInt(w.text(),0));liked.put(w.aux(),"1".equals(w.peer()));
+   }
+   case "comment"->comments.computeIfAbsent(w.aux(),k->new ArrayList<>()).add(w.peer()+": "+w.text());
+   case "typing"->{typingName="group".equals(w.aux())?w.text():w.peer();typingUntil=now()+1800;}
+   case "location"->{
+    locations.put(w.peer(),w.text());
+    inbox.removeIf(p->p.aux().equals(w.aux()));add(inbox,w,64);
+    if(!hydrating)notifyUser("Lokasi dari "+w.peer());
+   }
    case "feedclear"->feed.clear();
    case "histclear"->{inbox.clear();hydrating=true;}
    case "histdone"->hydrating=false;
-   case "post"->{feed.removeIf(p->p.aux().equals(w.aux()));add(feed,w,64);}
-   case "blocked"->notifyUser("Kedua pemain harus simpan kontak");
+   case "post"->{
+    feed.removeIf(p->p.aux().equals(w.aux()));add(feed,w,64);
+   }
+   case "blocked"->notifyUser("Kontak tidak tersedia atau diblokir");
    case "photo","text","sent"->{
     inbox.removeIf(p->p.aux().equals(w.aux()));add(inbox,w,64);
     if(!hydrating){if(!w.op().equals("sent"))notifyUser("Pesan "+w.peer());else notifyUser("Terkirim");}
@@ -139,22 +207,40 @@ public class Phone implements ClientModInitializer {
    case "busy"->notifyUser("Sedang sibuk");
    case "slow"->notifyUser("Coba lagi nanti");
    case "ring","wait","live"->{
-    if(w.op().equals("ring")&&mc.currentScreen instanceof Panel){send(new Wire("end",w.peer()));notifyUser("Panggilan saat mengetik ditolak");return;}
     partner=w.peer();status=w.op();go(7);
-    if(status.equals("ring"))notifyUser("Panggilan "+partner+" • "+key.getBoundKeyLocalizedText().getString());
-    if(status.equals("live")){
-     if(!visible()){hang();return;}
+    if(status.equals("ring")){
+     if(!walking){walking=true;opened=now();}
+     if(audio!=null)audio.stop();
      audio=new Sound(s->mc.execute(()->notifyUser(s)));
+     audio.setVolume(speakerVolume);audio.startRing(660);
+     notifyUser("Panggilan video dari "+partner);
+    }
+    if(status.equals("wait"))notifyUser("Memanggil video "+partner+"...");
+    if(status.equals("live")){
+     if(audio==null)audio=new Sound(s->mc.execute(()->notifyUser(s)));
+     audio.setVolume(speakerVolume);audio.stopRing();callStarted=now();
+     if(!visible()){hang();return;}
     }
    }
-   case "frame"->{if(audio!=null&&partner.equals(w.peer()))remote=w.data();}
-   case "pcm"->{if(audio!=null&&partner.equals(w.peer()))audio.queue.offer(w.data());}
+   case "frame"->{if(audio!=null&&partner.equalsIgnoreCase(w.peer()))remote=w.data();}
+   case "pcm"->{if(audio!=null&&partner.equalsIgnoreCase(w.peer()))audio.queue.offer(w.data());}
    case "end"->{stop();go(0);notifyUser("Panggilan selesai");}
   }
  }
- void stop(){restoreCamera();if(audio!=null)audio.stop();audio=null;partner=status="";remote=null;}
+ int parseInt(String s,int fallback){try{return Integer.parseInt(s);}catch(Exception e){return fallback;}}
+ void stop(){restoreCamera();if(audio!=null)audio.stop();audio=null;partner=status="";remote=null;callStarted=0;}
  void hang(){if(!status.isEmpty())send(new Wire("end",partner));stop();}
  void go(int page){app=page;idx=sel=0;draft="";if(page!=8)attachment=null;}
+ String groupAt(int i){return new ArrayList<>(groups.keySet()).get(i);}
+ List<String> groupNames(){return new ArrayList<>(groups.keySet());}
+ boolean isGroup(String name){return name!=null&&groups.containsKey(name);}
+ String activeTarget(){return isGroup(peer)?peer:(names().isEmpty()?"":names().get(Math.min(idx,Math.max(0,names().size()-1))));}
+ void beginComment(String post){commentPost=post;editorMode=3;go(16);mc.setScreen(new Panel());}
+ void sendLocation(String target){
+  String here=locationText();
+  if(here.isBlank()){notifyUser("Posisi pemain belum tersedia");return;}
+  send(new Wire("location",target,here,new byte[0]));notifyUser("Lokasi dibagikan");
+ }
  void capture(){
   if(capturing||now()<next||!cameraMode)return;
   next=now()+225;capturing=true;
@@ -202,14 +288,30 @@ public class Phone implements ClientModInitializer {
   }
   g.drawTexture(RenderPipelines.GUI_TEXTURED,textureId,10,y,0,0,120,68,160,90,160,90);
  }
- List<String> names(){return directory.entrySet().stream().filter(e->e.getValue().endsWith("1")).map(Map.Entry::getKey).toList();}
+ List<String> names(){return directory.entrySet().stream().filter(e->e.getValue().endsWith("1")&&!blockedNames.contains(e.getKey())).map(Map.Entry::getKey).toList();}
  List<String> allNames(){return new ArrayList<>(directory.keySet());}
  boolean online(String n){return directory.getOrDefault(n,"00").startsWith("1");}
  boolean saved(String n){return directory.getOrDefault(n,"00").endsWith("1");}
+ String callTimer(){
+  if(callStarted<=0)return "00:00";
+  long seconds=Math.max(0,(now()-callStarted)/1000);return String.format("%02d:%02d",seconds/60,seconds%60);
+ }
+ String photoDate(int i){
+  if(i<0||i>=photoMeta.size()||photoMeta.get(i).time()<=0)return "Tanggal tidak diketahui";
+  return DateTimeFormatter.ofPattern("dd MMM yyyy HH:mm",Locale.forLanguageTag("id-ID")).format(Instant.ofEpochMilli(photoMeta.get(i).time()).atZone(ZoneId.systemDefault()));
+ }
  void compose(String recipient,byte[] photo,int target){go(8);peer=recipient;attachment=photo;sel=target;mc.setScreen(new Panel());}
- void deletePost(){if(app==5&&!feed.isEmpty()){Wire w=feed.get(Math.min(idx,feed.size()-1));if(w.peer().equalsIgnoreCase(myName))send(new Wire("delete","","",w.aux().split(":",3)[0],new byte[0]));else notifyUser("Hanya pemilik postingan");}}
+ void deletePost(){
+  if(app==7){hang();go(0);return;}
+  if(app==12){var gs=groupNames();if(idx<gs.size()){send(new Wire("gleave",gs.get(idx)));notifyUser("Keluar dari grup");}return;}
+  if(app==5&&!feed.isEmpty()){
+   Wire w=feed.get(Math.min(idx,feed.size()-1));
+   if(w.peer().equalsIgnoreCase(myName))send(new Wire("delete","","",w.aux().split(":",3)[0],new byte[0]));
+   else notifyUser("Hanya pemilik postingan");
+  }
+ }
  int count(){return switch(app){
-  case 0->7;case 11->4;case 10->allNames().size();case 1,2->names().size();case 4->photos.size();case 5->feed.size();case 9->inbox.size();case 6->colors.length;default->1;
+  case 0->apps.length;case 11->5;case 10->allNames().size();case 1,2->names().size();case 4->photos.size();case 5->feed.size();case 9->inbox.size();case 6,14->colors.length;case 12->groups.size()+invites.size();case 13->names().size();case 15,16->1;default->1;
  };}
  void scroll(int step){
   if(app==8){sel=attachment==null?0:Math.floorMod(sel+step,4);return;}
@@ -220,47 +322,100 @@ public class Phone implements ClientModInitializer {
   else if(app==0)closePhone();
   else if(app==11){review=null;go(3);}
   else if(app==8){go(attachment!=null?4:0);mc.setScreen(null);}
+  else if(app==15){go(12);mc.setScreen(null);}
+  else if(app==16){go(5);mc.setScreen(null);}
   else go(0);
  }
  void action(){
   if(count()==0){notifyUser("Belum ada data");return;}
   idx=Math.min(idx,count()-1);
   switch(app){
-   case 0->go(idx==6?10:idx+1);
+   case 0->go(idx==6?10:idx==7?12:idx==8?13:idx+1);
    case 1,2->{peer=names().get(idx);if(app==2)send(new Wire("dial",peer));else compose(peer,null,0);}
    case 3->{if(preview!=null){review=preview;go(11);}else snap=true;}
    case 4->compose("",photos.get(idx),1);
-   case 5->{var post=feed.get(idx);if(!post.peer().equalsIgnoreCase(myName))compose(post.peer(),null,0);else notifyUser("Delete • Hapus posting");}
+   case 5->{
+    var post=feed.get(idx);
+    if(post.peer().equalsIgnoreCase(myName))notifyUser("Delete • Hapus posting");
+    else {String pid=post.aux().split(":",3)[0];send(new Wire("like","",post.text(),pid,new byte[0]));}
+   }
    case 6->{accent=idx;go(0);}
    case 7->{
     if(status.equals("ring"))send(new Wire("accept",partner));
+    else if(status.equals("wait")){hang();go(0);}
     else if(audio!=null){
      Sound a=audio;a.toggle(b->mc.execute(()->{if(audio==a&&a.mic&&visible())send(new Wire("pcm",partner,"",b));}));
     }else back();
    }
    case 8->{
-    if(attachment!=null&&sel>0){if(sel==3&&peer.isBlank()){notifyUser("Pilih kontak dengan Tab");return;}send(new Wire("post",peer,draft,new String[]{"","public","contacts","private"}[sel],attachment));}
-    else if(!peer.isBlank()&&(attachment!=null||!draft.isBlank()))send(new Wire(attachment==null?"text":"photo",peer,draft,attachment==null?new byte[0]:attachment));
-    else {notifyUser("Pilih penerima");return;}
+    if(attachment!=null&&sel>0&&!isGroup(peer)){
+     if(sel==3&&peer.isBlank()){notifyUser("Pilih kontak dengan Tab");return;}
+     send(new Wire("post",peer,draft,new String[]{"","public","contacts","private"}[sel],attachment));
+    }else if(!peer.isBlank()&&(attachment!=null||!draft.isBlank())){
+     send(new Wire(attachment==null?"text":"photo",peer,draft,attachment==null?new byte[0]:attachment));
+    }else {notifyUser("Pilih penerima");return;}
     go(0);mc.setScreen(null);
    }
-   case 9->compose(inbox.get(idx).peer(),null,0);
+   case 9->{
+    Wire item=inbox.get(idx);
+    if(item.op().equals("ginvite")){send(new Wire("gaccept",item.peer()));invites.remove(item.peer());notifyUser("Bergabung ke "+item.peer());}
+    else if(item.op().equals("location")){locations.put(item.peer(),item.text());go(13);}
+    else compose(item.peer(),null,0);
+   }
    case 10->{String n=allNames().get(idx);send(new Wire(saved(n)?"remove":"add",n));}
    case 11->{if(review==null){go(3);return;}byte[] photo=review;review=null;switch(idx){
-    case 0->{add(photos,photo,32);savePhotos();go(4);}
+    case 0->{addPhoto(photo);savePhotos();go(4);}
     case 1->compose("",photo,1);
     case 2->{if(names().isEmpty()){review=photo;notifyUser("Tambah kontak dahulu");return;}compose(names().getFirst(),photo,0);}
     case 3->go(3);
+    case 4->{send(new Wire("avatar","","",photo));avatars.put(myName,photo);notifyUser("Foto profil diperbarui");go(0);}
    }}
+   case 12->{
+    var gs=groupNames();
+    if(idx<gs.size())compose(gs.get(idx),null,0);
+    else {var pending=new ArrayList<>(invites);String g=pending.get(idx-gs.size());send(new Wire("gaccept",g));invites.remove(g);notifyUser("Bergabung ke "+g);}
+   }
+   case 13->{var ns=names();if(!ns.isEmpty())sendLocation(ns.get(idx));}
+   case 14->{
+    if(idx==0){accent=(accent+1)%colors.length;notifyUser("Warna diperbarui");}
+    else if(idx==1){speakerVolume=speakerVolume>=100?20:speakerVolume+20;if(audio!=null)audio.setVolume(speakerVolume);notifyUser("Volume "+speakerVolume+"%");}
+    else if(idx==2)notifyUser("Mic dikontrol di menu Panggil");
+    else notifyUser(blockedNames.isEmpty()?"Tidak ada blokir":"Gunakan Kontak untuk melihat status blokir");
+   }
+   case 15->{
+    if(draft.isBlank()){notifyUser("Masukkan nama");return;}
+    if(editorMode==1)send(new Wire("gcreate","",draft,new byte[0]));
+    else if(editorMode==2&&!activeGroup.isBlank()){send(new Wire("ginvite",activeGroup,draft,new byte[0]));notifyUser("Undangan dikirim");}
+    draft="";go(12);mc.setScreen(null);
+   }
+   case 16->{
+    if(draft.isBlank()){notifyUser("Komentar masih kosong");return;}
+    send(new Wire("comment","",draft,commentPost,new byte[0]));draft="";go(5);mc.setScreen(null);
+   }
   }
  }
  void special(){
   if(app==1)go(9);
   else if(app==3)go(4);
   else if(app==4&&count()>0){var players=names();if(players.isEmpty()){notifyUser("Tidak ada kontak");return;}compose(players.getFirst(),photos.get(idx),0);}
-  else if(app==8&&attachment!=null){var n=names();if(!n.isEmpty()){peer=n.get((n.indexOf(peer)+1)%n.size());}}
-  else if(app==9&&!inbox.isEmpty()&&inbox.get(idx).data().length>0){add(photos,inbox.get(idx).data(),32);savePhotos();notifyUser("Foto disimpan");}
-  else if(app==10&&count()>0){String n=allNames().get(idx);if(saved(n))compose(n,null,0);else notifyUser("Simpan kontak dahulu");}else big=!big;
+  else if(app==5&&count()>0){beginComment(feed.get(idx).aux().split(":",3)[0]);}
+  else if(app==6)go(14);
+  else if(app==7){hang();go(0);}
+  else if(app==8&&attachment!=null){var n=names();if(!n.isEmpty()){peer=n.get((n.indexOf(peer)+1+n.size())%n.size());}}
+  else if(app==9&&!inbox.isEmpty()&&inbox.get(idx).data().length>0){addPhoto(inbox.get(idx).data());savePhotos();notifyUser("Foto disimpan");}
+  else if(app==10&&count()>0){
+   String n=allNames().get(idx);
+   if(saved(n)){String op=blockedNames.contains(n)?"unblock":"block";send(new Wire(op,n));}
+   else notifyUser("Simpan kontak dahulu");
+  }
+  else if(app==12){
+   var gs=groupNames();
+   if(idx<gs.size()){activeGroup=gs.get(idx);editorMode=2;go(15);mc.setScreen(new Panel());}
+   else {editorMode=1;go(15);mc.setScreen(new Panel());}
+  }
+  else if(app==13&&count()>0)action();
+  else if(app==14){speakerVolume=speakerVolume>=100?20:speakerVolume+20;if(audio!=null)audio.setVolume(speakerVolume);notifyUser("Volume "+speakerVolume+"%");}
+  else big=!big;
  }
  final class Panel extends Screen{
   Panel(){super(Text.literal("CrPhone"));}
@@ -278,13 +433,16 @@ public class Phone implements ClientModInitializer {
    if(code==257||code==335){action();return true;}
    if(code==258){special();return true;}
    if(code==265||code==264){scroll(code==265?-1:1);return true;}
-   if(app==8){if(code==259&&!draft.isEmpty())draft=draft.substring(0,draft.offsetByCodePoints(draft.length(),-1));return true;}
+   if(app==8||app==15||app==16){if(code==259&&!draft.isEmpty())draft=draft.substring(0,draft.offsetByCodePoints(draft.length(),-1));return true;}
    if(key.matchesKey(k)){mc.setScreen(null);return true;}
    if(code==32&&(app==3||audio!=null)){walking=true;mc.setScreen(null);}
    return true;
   }
   public boolean charTyped(CharInput c){
-   if(app==8&&draft.length()+c.asString().length()<=90&&c.asString().codePointAt(0)>=32)draft+=c.asString();
+   if((app==8||app==15||app==16)&&draft.length()+c.asString().length()<=90&&c.asString().codePointAt(0)>=32){
+    draft+=c.asString();
+    if(app==8&&!peer.isBlank()&&now()-lastTyping>700){lastTyping=now();send(new Wire("typing",peer));}
+   }
    return true;
   }
  }
@@ -298,7 +456,7 @@ public class Phone implements ClientModInitializer {
  }
  void button(DrawContext g,String s,int y){box(g,10,y,120,19,colors[accent]);center(g,s,y+6,white);}
  void icon(DrawContext g,int i,int x,int y){
-  int[] cs={0xff209c84,0xff5279e2,0xff69728a,0xffdf5768,0xff9955e4,0xffc67831,0xff3b9dd1};
+  int[] cs={0xff209c84,0xff5279e2,0xff69728a,0xffdf5768,0xff9955e4,0xffc67831,0xff3b9dd1,0xffa64de8,0xff30a8a1};
   if(i==idx)box(g,x-2,y-2,32,32,white);
   box(g,x,y,28,28,cs[i]);
   int c=cs[i];
@@ -310,9 +468,16 @@ public class Phone implements ClientModInitializer {
    case 4->{for(int j=0;j<3;j++)g.fill(x+6,y+7+6*j,x+22-3*j,y+10+6*j,white);}
    case 6->{box(g,x+9,y+4,10,10,white);box(g,x+5,y+15,18,9,white);}
    case 5->{for(int j=0;j<3;j++){int a=y+7+6*j;g.fill(x+5,a,x+23,a+1,white);g.fill(x+8+j*4,a-2,x+11+j*4,a+3,white);}}
+   case 7->{box(g,x+5,y+6,18,14,white);g.fill(x+9,y+10,x+19,y+12,c);g.fill(x+9,y+15,x+17,y+17,c);}
+   case 8->{g.fill(x+13,y+4,x+15,y+24,white);g.fill(x+5,y+12,x+23,y+14,white);box(g,x+10,y+9,8,8,c);}
   }
   label(g,apps[i],x+14-mc.textRenderer.getWidth(apps[i])/2,y+34,i==idx?white:dim);
  }
+ String pageTitle(){return switch(app){
+  case 1->apps[0];case 2->apps[1];case 3->apps[2];case 4->apps[3];case 5->apps[4];case 6->apps[5];
+  case 7->"Video call";case 8->"Kirim";case 9->"Riwayat";case 10->apps[6];case 11->"Hasil foto";
+  case 12->apps[7];case 13->apps[8];case 14->"Setelan";case 15->editorMode==1?"Buat grup":"Undang anggota";case 16->"Komentar";default->"CrPhone";
+ };}
  void draw(DrawContext g,int width,int height){
   int n=count();idx=Math.min(idx,Math.max(0,n-1));
   var m=g.getMatrices();m.pushMatrix();
@@ -339,10 +504,10 @@ public class Phone implements ClientModInitializer {
    }
    m.pushMatrix();m.translate(14,42);m.scale(2.5f,2.5f);label(g,time,0,0,white);m.popMatrix();
    label(g,LocalDate.now().format(DateTimeFormatter.ofPattern("EEE, dd MMM",Locale.forLanguageTag("id-ID"))),15,70,white);
-   for(int i=0;i<7;i++)icon(g,i,14+42*(i%3),100+45*(i/3));
+   for(int i=0;i<apps.length;i++)icon(g,i,14+42*(i%3),96+40*(i/3));
    center(g,transport.isEmpty()?"CrPhone • offline":"CrPhone • "+transport,232,dim);
   }else{
-   String title=app<=6?apps[app-1]:app==7?"Video call":app==8?"Kirim":app==10?"Kontak":app==11?"Hasil foto":"Riwayat";
+   String title=pageTitle();
    label(g,"<  "+title,9,26,white);
    if(n>1)label(g,(idx+1)+"/"+n,98,26,dim);
    switch(app){
@@ -354,18 +519,31 @@ public class Phone implements ClientModInitializer {
      }
      if(app==1)button(g,"G • Riwayat",206);else if(app==10){center(g,"Klik • Tambah/hapus",195,dim);center(g,"G • Pesan kontak",208,dim);}else center(g,"Bagikan POV game",207,dim);
     }
-    case 11->{picture(g,review,42);String[] options={"Simpan galeri","Posting foto","Kirim ke kontak","Ambil ulang"};for(int i=0;i<4;i++){box(g,10,118+25*i,120,21,i==idx?colors[accent]:0xff303950);center(g,options[i],125+25*i,white);}}
+    case 11->{picture(g,review,42);String[] options={"Simpan galeri","Posting foto","Kirim ke kontak","Ambil ulang","Jadikan avatar"};for(int i=0;i<5;i++){box(g,10,112+24*i,120,20,i==idx?colors[accent]:0xff303950);center(g,options[i],118+24*i,white);}}
     case 3->{picture(g,preview,64);center(g,selfie?"SELFIE • R":"KAMERA BELAKANG • R",151,white);button(g,"Ambil foto",172);center(g,"G • Galeri",208,dim);}
-    case 4->{if(n>0){picture(g,photos.get(idx),60);button(g,"Buat postingan",156);center(g,"G • Kirim pribadi",193,dim);}else center(g,"Galeri kosong",102,dim);}
+    case 4->{if(n>0){picture(g,photos.get(idx),60);center(g,photoDate(idx),132,dim);button(g,"Buat postingan",156);center(g,"G • Kirim pribadi",193,dim);}else center(g,"Galeri kosong",102,dim);}
     case 5,9->{
      var entries=app==5?feed:inbox;
-     if(n==0)center(g,"Belum ada kiriman",110,dim);
+     if(n==0)center(g,app==5?"Belum ada kiriman":"Belum ada aktivitas",110,dim);
      else{
-      Wire w=entries.get(idx);label(g,(w.op().equals("sent")?"Ke ":"@")+w.peer(),10,44,white);
+      Wire w=entries.get(idx);
+      boolean invite=w.op().equals("ginvite"),loc=w.op().equals("location");
+      label(g,(w.op().equals("sent")?"Ke ":invite?"Undangan grup • ":"@")+w.peer(),10,44,white);
       boolean pic=w.data().length>0;
       if(pic)picture(g,w.data(),58);
-      para(g,w.text(),pic?132:60,pic?6:12);button(g,"Balas pribadi",196);
-      if(pic&&app==9)center(g,"G • Simpan",220,dim);if(app==5&&w.peer().equalsIgnoreCase(myName))center(g,"Delete • Hapus",220,dim);
+      if(loc){
+       box(g,10,58,120,68,0xff263a55);center(g,"PIN LOKASI",70,0xff75d7c4);center(g,w.text(),93,white);center(g,"Buka Peta • Klik",115,dim);
+      }else if(!invite)para(g,w.text(),pic?132:60,pic?5:10);
+      else {center(g,"Kamu diundang oleh",78,dim);center(g,w.text(),95,white);center(g,"Klik untuk bergabung",116,white);}
+      if(app==5){
+       String pid=w.aux().split(":",3)[0];
+       label(g,"♥ "+likes.getOrDefault(pid,0)+"  •  G • Komentar",10,177,liked.getOrDefault(pid,false)?0xffff718c:dim);
+       var cs=comments.getOrDefault(pid,List.of());if(!cs.isEmpty())label(g,mc.textRenderer.trimToWidth(cs.getLast(),118),10,190,dim);
+       if(w.peer().equalsIgnoreCase(myName))center(g,"Delete • Hapus",214,dim);else center(g,"Klik • Suka",214,dim);
+      }else if(pic)center(g,"G • Simpan",212,dim);
+      else if(invite)center(g,"Klik • Terima",212,dim);
+      else if(loc)center(g,"Klik • Buka Peta",212,dim);
+      else button(g,"Balas pribadi",196);
      }
     }
     case 6->{
@@ -373,16 +551,59 @@ public class Phone implements ClientModInitializer {
      center(g,"Klik untuk pilih",209,dim);
     }
     case 7->{
-     center(g,partner,47,white);picture(g,remote,63);
-     center(g,audio!=null?"POV game dibagikan":status.equals("ring")?"Bagikan POV game?":"Memanggil...",141,white);
-     button(g,audio!=null?(audio.mic?"Matikan mic":"Aktifkan mic"):status.equals("ring")?"Terima":"Batalkan",166);
-     center(g,"R • Ganti kamera",193,dim);center(g,"Klik kanan • Tutup",208,dim);
+     center(g,partner,42,white);picture(g,remote,56);
+     String callState=status.equals("ring")?"Panggilan masuk":status.equals("wait")?"Menghubungkan video":"VIDEO CALL • "+callTimer();
+     center(g,callState,132,status.equals("ring")?0xffffb36b:0xff75d7c4);
+     if(status.equals("ring"))button(g,"Terima video",151);
+     else if(status.equals("wait"))button(g,"Batalkan",151);
+     else if(audio!=null)button(g,audio.mic?"Matikan mic":"Aktifkan mic",151);
+     center(g,"R • Ganti kamera",178,dim);center(g,"Delete • Akhiri panggilan",193,dim);
     }
     case 8->{
      if(attachment!=null){picture(g,attachment,42);center(g,"Tab • Ganti tujuan",116,dim);}
      box(g,9,131,122,60,0xff303950);para(g,draft+"_",136,5);
-     button(g,attachment!=null&&sel>0?new String[]{"","Publik","Kontak saja","Hanya "+peer}[sel]:"Ke "+peer,197);
+     String recipient=peer.isBlank()?"Pilih kontak":isGroup(peer)?"Kirim ke grup "+peer:"Ke "+peer;
+     button(g,attachment!=null&&sel>0&&!isGroup(peer)?new String[]{"","Publik","Kontak saja","Hanya "+peer}[sel]:recipient,197);
      if(attachment!=null)center(g,"Scroll • Privasi/DM",220,dim);
+     if(typingUntil>now())center(g,typingName+" sedang mengetik...",119,0xff75d7c4);
+    }
+    case 12->{
+     var rows=new ArrayList<String>();rows.addAll(groupNames());rows.addAll(invites);
+     if(rows.isEmpty())center(g,"Belum ada grup",92,dim);
+     int start=Math.max(0,idx-4);
+     for(int i=start;i<Math.min(start+6,rows.size());i++){
+      String row=rows.get(i);boolean inviteRow=i>=groups.size();int y=48+(i-start)*23;
+      box(g,9,y,122,21,i==idx?colors[accent]:0xff303c53);
+      label(g,mc.textRenderer.trimToWidth((inviteRow?"✉ ":"# ")+row,98),14,y+6,white);
+      if(!inviteRow)label(g,groupCounts.getOrDefault(row,0)+"",111,y+6,dim);
+     }
+     center(g,"Klik • Buka chat",196,dim);center(g,"G • Buat/undang",209,dim);center(g,"Delete • Keluar",222,dim);
+    }
+    case 13->{
+     box(g,10,45,120,111,0xff18344d);
+     for(int x=20;x<120;x+=20)g.fill(x,45,x+1,156,0x554f87a5);
+     for(int y=55;y<156;y+=20)g.fill(10,y,130,y+1,0x554f87a5);
+     int px=70,py=100;g.fill(px-3,py-3,px+4,py+4,0xff68e0c8);g.fill(px-1,py-8,px+2,py+10,0xff68e0c8);g.fill(px-8,py-1,px+10,py+2,0xff68e0c8);
+     var ns=names();if(!ns.isEmpty()){
+      String target=ns.get(Math.min(idx,ns.size()-1));String raw=locations.getOrDefault(target,"");String[] q=raw.split(",");
+      int tx=70,ty=100;if(q.length>=3){tx=30+Math.floorMod(parseInt(q[0],0),80);ty=60+Math.floorMod(parseInt(q[2],0),75);}
+      g.fill(tx-3,ty-3,tx+4,ty+4,0xffffbd66);label(g,"•",tx-2,ty-8,0xffffbd66);
+      label(g,mc.textRenderer.trimToWidth(target,72),14,166,white);label(g,raw.isBlank()?"Belum ada lokasi":"XYZ "+raw,14,178,dim);
+     }else center(g,"Simpan kontak dahulu",178,dim);
+     button(g,ns.isEmpty()?"Tidak ada target":"Bagikan posisiku",198);
+    }
+    case 14->{
+     String[] settings={"Warna UI: "+new String[]{"Rose","Laguna","Iris","Ocean"}[accent],"Volume speaker: "+speakerVolume+"%","Mikrofon: menu Panggil","Blokir: "+blockedNames.size()+" pemain"};
+     for(int i=0;i<settings.length;i++){box(g,9,50+i*31,122,25,i==idx?colors[accent]:0xff303950);label(g,mc.textRenderer.trimToWidth(settings[i],112),14,58+i*31,white);}
+     center(g,"Klik • Ubah   G • Volume",190,dim);center(g,"Profil: klik avatar setelah foto",207,dim);
+    }
+    case 15->{
+     if(editorMode==2)center(g,"Grup: "+activeGroup,48,white);else center(g,"Nama grup baru",48,white);
+     box(g,9,69,122,48,0xff303950);para(g,draft+"_",76,4);
+     center(g,editorMode==2?"Ketik nama pemain":"Ketik nama grup",130,dim);button(g,"Simpan",151);
+    }
+    case 16->{
+     center(g,"Tulis komentar",48,white);box(g,9,64,122,82,0xff303950);para(g,draft+"_",71,7);button(g,"Kirim komentar",158);center(g,"Esc • Batal",190,dim);
     }
    }
   }
