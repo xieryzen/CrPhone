@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0-beta.10 — 20 Desember 2026
+- Target streaming hingga 1080p/60 FPS dengan profil Auto, Performance, Balanced, High dan Ultra.
+- Umpan balik FPS penerima, pembatasan paket, pengaturan kualitas tersimpan dan indikator resolusi/FPS masuk.
+- README dan panduan Complete ZIP berbahasa Indonesia: pemasangan, pemakaian, arti aset rilis, upgrade dan troubleshooting.
+- Motion JPEG software; pengujian langsung multiplayer diperlukan untuk memastikan FPS aktual.
+
+
 ## 1.1.0-beta.9 — 20 Desember 2026
 
 - Foto JPEG sampai 1080p serta ekspor lokal, galeri kompatibel foto lama.
