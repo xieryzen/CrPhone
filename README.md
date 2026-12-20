@@ -1,4 +1,4 @@
-# CrPhone 1.1.0-beta.2
+# CrPhone 1.1.0-beta.3
 **Xiero** • Minecraft Java 1.21.11 • Fabric • Java 21 • MIT
 
 CrPhone adds a smartphone, messaging, photo sharing and in-game POV video calls. It opens without an inventory item. This revision adds the HandyPhone-inspired social layer: group chats, profile avatars, feed reactions, blocking, typing status, map pins and dated local gallery entries.
@@ -22,7 +22,7 @@ Install Fabric Loader 0.18.4 and Fabric API 0.141.4+1.21.11. Put the mod JAR in 
 - **Video Call**: choose an online saved contact in Panggil; the recipient sees a ringing screen and selects Terima video. The call streams a 160x90 game POV and optional microphone audio, shows a duration timer, rings incoming calls, starts muted, and can be ended with Delete/right click. R switches rear/selfie game POV; no webcam. Prefer a headset and keep mic muted when not needed.
 
 ## Native server and public servers
-Native Fabric uses the Minecraft server as transport. For servers without CrPhone server-side, both clients must have the same TLS relay and credentials. Relay also works between different Minecraft servers. A relay is a separate Java service, not a Minecraft plugin: use CrPhone-Relay-1.1.0-beta.2.jar and the instructions in RELAY.md. Relay is not hosted by the mod and is opt-in, disabled until configured. On a server with CrPhone installed, the native transport takes precedence.
+Native Fabric uses the Minecraft server as transport. For servers without CrPhone server-side, both clients must have the same TLS relay and credentials. Relay also works between different Minecraft servers. A relay is a separate Java service, not a Minecraft plugin: use CrPhone-Relay-1.1.0-beta.3.jar and the instructions in RELAY.md. Relay is not hosted by the mod and is opt-in, disabled until configured. On a server with CrPhone installed, the native transport takes precedence.
 
 ## Data and limits
 Server stores contacts, 64 latest messages per player and 64 latest posts in world/crphone/data.bin, relay in its configured data directory. Gallery holds 32 dated photos per local account in config/crphone; each photo also records the local XYZ at capture time. Protect data directory and back it up. Data older than retention is removed; legacy beta.2 RAM data cannot be migrated. At most 128 registered identities per server/relay. Native deployments should use authenticated Minecraft accounts and a trustworthy operator. Relay accounts use individually provisioned random tokens, server TLS encryption, and verified hostnames. Neither native nor relay communication uses end-to-end encryption. Only accepted callers receive frames/audio. Camera uses game POV RGB565 160x90 at ~4 fps; voice PCM mono 16-bit/16 kHz. No webcam or continuous recording.
