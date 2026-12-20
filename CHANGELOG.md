@@ -1,33 +1,35 @@
 # Changelog
 
-## 1.1.0-beta.3 — 20 December 2026
+## 1.1.0-beta.3 — 20 Desember 2026
 
-- Added HandyPhone-inspired social features: group chats, invitations, feed reactions, comments, typing indicators, blocking, avatars, location sharing, map pins, settings, and dated gallery metadata.
-- Improved Video Call with incoming ringtone, accept/reject flow, duration timer, microphone mute, speaker volume, POV camera switching, and call history.
-- Added server-side persistence for the new social data and `FeatureTest` coverage for groups, reactions, comments, locations, avatars, and persistence.
-- Published the Fabric mod JAR, standalone relay JAR, and `SHA256SUMS` in the GitHub release.
+- Menambahkan fitur sosial: chat grup, undangan, like, komentar, indikator sedang mengetik, blokir, dan avatar.
+- Menambahkan berbagi lokasi XYZ dan peta pin di dalam game.
+- Menambahkan metadata tanggal serta koordinat pada galeri lokal.
+- Memperbaiki Video Call dengan dering masuk, terima/tolak, timer durasi, mute mic, volume speaker, ganti POV, dan riwayat panggilan.
+- Menambahkan persistence server dan regression test `FeatureTest`.
+- Menerbitkan JAR mod, JAR relay, dan `SHA256SUMS` di GitHub Release.
 
-## 1.1.0-beta.2 — 20 December 2026
+## 1.1.0-beta.2 — 20 Desember 2026
 
-- Fixed RGB565/RGB888 extraction and conversion in the camera preview.
-- Rejected empty or all-white framebuffers during camera capture.
-- Registered players when they join so the Contacts app can show online and offline players.
-- Preserved the mutual-contact requirement for messages and calls.
+- Memperbaiki ekstraksi dan konversi RGB565/RGB888 pada preview kamera.
+- Menolak framebuffer kosong atau putih saat mengambil foto.
+- Mendaftarkan pemain saat join agar menu Kontak menampilkan pemain online dan offline.
+- Mempertahankan syarat kontak dua arah untuk pesan dan panggilan.
 
-## 1.1.0-beta.1 — 18 December 2026
+## 1.1.0-beta.1 — 18 Desember 2026
 
-- Kept the phone HUD active while walking, jumping, sprinting, and looking around; added a separate text panel.
-- Added rear/selfie camera preview, photo review, and camera switching during calls.
-- Added contacts, online/offline status, offline messages, public/contact/private feed posts, post deletion, and atomic persistence.
-- Added an optional TLS relay for public servers and cross-server communication with token-based accounts.
-- Added the embedded updater public key, stable-release filtering, and the `wire2` protocol.
+- Menjaga HUD phone tetap aktif saat berjalan, melompat, sprint, dan melihat sekeliling.
+- Menambahkan kamera belakang/selfie, review foto, dan ganti kamera saat panggilan.
+- Menambahkan kontak, status online/offline, pesan offline, feed publik/kontak/pribadi, hapus postingan, dan penyimpanan atomik.
+- Menambahkan relay TLS opsional untuk server publik dan komunikasi lintas server dengan akun token.
+- Menambahkan public key updater, filter release stabil, dan protokol `wire2`.
 
-## 1.0.0-beta.2 — 18 December 2026
+## 1.0.0-beta.2 — 18 Desember 2026
 
-- Added stable-release checks, Ed25519 and SHA-256 verification, backups, and shutdown-time installation.
+- Menambahkan pemeriksaan release stabil, verifikasi Ed25519 dan SHA-256, backup, serta instalasi saat shutdown.
 
-## 1.0.0-beta.1 — 18 December 2026
+## 1.0.0-beta.1 — 18 Desember 2026
 
-- First Fabric 1.21.11 test release with keybind access, themes, a centered phone view, and walk mode.
-- Added direct messages, photo attachments, camera, gallery, and a session feed.
-- Added two-player calls with game POV frames and optional microphone audio, including recipient checks, packet limits, disconnect handling, and call timeouts.
+- Rilis uji pertama untuk Fabric 1.21.11 dengan akses tombol, tema, tampilan phone terpusat, dan mode berjalan.
+- Menambahkan pesan langsung, lampiran foto, kamera, galeri, dan feed sesi.
+- Menambahkan panggilan dua pemain dengan POV game dan audio mic opsional.
