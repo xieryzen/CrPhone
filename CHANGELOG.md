@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0-beta.9 — 20 Desember 2026
+
+- Foto JPEG sampai 1080p serta ekspor lokal, galeri kompatibel foto lama.
+- Video call sampai 1080p, target 20 FPS, JPEG adaptif, decode RGB888 tanpa penurunan resolusi tetap.
+- Paket instalasi terintegrasi dengan Simple Voice Chat melalui unduhan resmi.
+
 ## 1.1.0-beta.8 — 20 Desember 2026
 
 - Mempertahankan capture Video Call pada **854×480 (480p)** dan menaikkan detail decode preview menjadi **480×270** sebelum ditampilkan di HUD.

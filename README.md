@@ -1,4 +1,4 @@
-# CrPhone 1.1.0-beta.8
+# CrPhone 1.1.0-beta.9
 
 **CrPhone** adalah mod smartphone untuk **Minecraft Java 1.21.11 + Fabric**. Mod ini menyediakan chat, foto, feed sosial, grup, berbagi lokasi, dan Video Call langsung dari dalam game tanpa item tambahan.
 
@@ -22,22 +22,24 @@
 
 ## Pemasangan
 
+Paket Complete.zip: ekstrak dan impor file .mrpack dalam Modrinth App atau Prism Launcher; Fabric API dan Simple Voice Chat 2.6.27 diunduh dari Modrinth dan diverifikasi dengan hash. Paket juga berisi JAR CrPhone dan panduan instalasi manual. Server tetap perlu memasang mod yang sama serta membuka UDP Simple Voice Chat (default 24454).
+
 ### Client dan server Fabric
 
 1. Install **Java 21**.
 2. Install **Fabric Loader 0.18.4 atau lebih baru** untuk Minecraft 1.21.11.
 3. Install **Fabric API 0.141.4+1.21.11 atau lebih baru**.
-4. Download `CrPhone-1.1.0-beta.8+mc1.21.11.jar` dari [GitHub Release](https://github.com/xieryzen/CrPhone/releases/tag/v1.1.0-beta.8).
+4. Download `CrPhone-1.1.0-beta.9+mc1.21.11.jar` dari [GitHub Release](https://github.com/xieryzen/CrPhone/releases/tag/v1.1.0-beta.9).
 5. Masukkan JAR ke folder `mods` semua client dan server Fabric.
 6. Jalankan ulang Minecraft dan server.
 
-Semua pemain yang ingin berkomunikasi harus memakai versi CrPhone yang sama. Jangan mencampur versi beta lama dengan `beta.7`.
+Semua pemain yang ingin berkomunikasi harus memakai versi CrPhone yang sama. Jangan mencampur versi beta lama dengan `beta.9`.
 
 ### Relay eksternal, opsional
 
 Gunakan relay jika server Minecraft tidak memasang CrPhone atau pemain berasal dari server yang berbeda.
 
-1. Download `CrPhone-Relay-1.1.0-beta.8.jar` dari halaman Release.
+1. Download `CrPhone-Relay-1.1.0-beta.9.jar` dari halaman Release.
 2. Jalankan sebagai service Java 21 terpisah.
 3. Atur TLS, akun, dan kredensial sesuai [`RELAY.md`](RELAY.md).
 
@@ -48,6 +50,9 @@ Jika CrPhone terpasang di server Fabric, transport server native akan dipakai le
 CrPhone dapat memakai audio **Simple Voice Chat** agar mic, Opus, jitter buffer, UDP, dan playback ditangani oleh SVC. Pasang Simple Voice Chat pada semua client dan server, lalu buka port UDP voice chat sesuai konfigurasi server (umumnya `24454`).
 
 Saat SVC tersambung, tombol mic CrPhone mengikuti mute atau push-to-talk Simple Voice Chat. Jika SVC tidak tersedia atau UDP tidak tersambung, CrPhone otomatis memakai audio fallback bawaannya.
+
+## Kamera HD
+Foto lokal JPEG hingga 1920×1080 (dibatasi resolusi framebuffer asli), disimpan di galeri dan diekspor ke config/crphone/photos saat memilih Simpan. Foto yang dikirim melalui server dikompresi adaptif karena batas wire2 128 KiB. Video call menangkap hingga 1080p, target hingga 20 FPS dengan JPEG adaptif dan decode resolusi asli; detail dan FPS nyata bergantung perangkat, shader, dan jaringan. Preview kamera lokal ringan. Tidak ada rekaman video. Gunakan semua client/server beta.9, jangan downgrade galeri baru.
 
 ## Kontrol
 
@@ -101,19 +106,19 @@ CrPhone memakai POV game, bukan webcam. Headset disarankan.
 
 ## Release dan development
 
-Download terbaru: [CrPhone v1.1.0-beta.8](https://github.com/xieryzen/CrPhone/releases/tag/v1.1.0-beta.8).
+Download terbaru: [CrPhone v1.1.0-beta.9](https://github.com/xieryzen/CrPhone/releases/tag/v1.1.0-beta.9).
 
 Asset release:
 
-- `CrPhone-1.1.0-beta.8+mc1.21.11.jar` — mod client/server.
-- `CrPhone-Relay-1.1.0-beta.8.jar` — relay eksternal opsional.
+- `CrPhone-1.1.0-beta.9+mc1.21.11.jar` — mod client/server.
+- `CrPhone-Relay-1.1.0-beta.9.jar` — relay eksternal opsional.
 - `SHA256SUMS` — checksum file.
 
 Untuk development, gunakan Java 21:
 
 ```bash
 bash gradlew assemble
-bash gradlew testCalls testUpdates testHub testFeatures testAudio relayJar
+bash gradlew testCalls testUpdates testHub testFeatures testAudio testMedia relayJar
 ```
 
 Output berada di `build/libs/`. Lihat [`CHANGELOG.md`](CHANGELOG.md) dan [`RELAY.md`](RELAY.md) untuk detail tambahan.
