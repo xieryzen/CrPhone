@@ -20,6 +20,10 @@ final class Hub {
  final Map<String,Set<String>> likes=new HashMap<>();
  final Map<String,Deque<Message>> comments=new HashMap<>();
  Hub(Path path)throws IOException{this.path=path;load();}
+ synchronized String callPeer(String username){
+  String key=id(username);Calls.Link link=calls.peek(key);
+  return link!=null&&link.live()?name(link.other(key)):null;
+ }
  static String id(String s){return s.toLowerCase(Locale.ROOT);}
  static boolean validName(String s){return s.matches("[a-zA-Z0-9_]{1,16}");}
  static boolean validGroup(String s){return s!=null&&s.matches("[a-zA-Z0-9_ ]{1,16}")&&!s.isBlank();}

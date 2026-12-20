@@ -9,9 +9,19 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.WorldSavePath;
 import static net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.*;
 public class CrPhone implements ModInitializer {
+ static CrPhone INSTANCE;
+ static final Map<UUID,String> playerNames=new HashMap<>();
  Hub hub;
  static String name(ServerPlayerEntity p){return p.getGameProfile().name();}
+ static synchronized Hub currentHub(){return INSTANCE==null?null:INSTANCE.hub;}
+ static String playerName(UUID id){synchronized(playerNames){return playerNames.get(id);}}
+ static UUID playerId(String name){
+  if(name==null)return null;
+  synchronized(playerNames){for(var e:playerNames.entrySet())if(e.getValue().equalsIgnoreCase(name))return e.getKey();}
+  return null;
+ }
  public void onInitialize(){
+  INSTANCE=this;
   Updates.start();
   PayloadTypeRegistry.playC2S().register(Wire.ID,Wire.CODEC);
   PayloadTypeRegistry.playS2C().register(Wire.ID,Wire.CODEC);
@@ -26,9 +36,15 @@ public class CrPhone implements ModInitializer {
     else hub.receive(n,w.message());
    }catch(Exception e){System.err.println("[CrPhone] Request failed: "+e);}
   });
-  ServerPlayConnectionEvents.JOIN.register((h,s,sender)->{if(hub!=null)hub.register(name(h.player));});
-  ServerPlayConnectionEvents.DISCONNECT.register((h,s)->{if(hub!=null)hub.leave(name(h.player));});
+  ServerPlayConnectionEvents.JOIN.register((h,s,sender)->{
+   synchronized(playerNames){playerNames.put(h.player.getUuid(),name(h.player));}
+   if(hub!=null)hub.register(name(h.player));
+  });
+  ServerPlayConnectionEvents.DISCONNECT.register((h,s)->{
+   synchronized(playerNames){playerNames.remove(h.player.getUuid());}
+   if(hub!=null)hub.leave(name(h.player));
+  });
   ServerTickEvents.END_SERVER_TICK.register(s->{if(hub!=null&&s.getTicks()%20==0)hub.tick();});
-  ServerLifecycleEvents.SERVER_STOPPED.register(s->hub=null);
+  ServerLifecycleEvents.SERVER_STOPPED.register(s->{hub=null;synchronized(playerNames){playerNames.clear();}});
  }
 }

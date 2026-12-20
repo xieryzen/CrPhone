@@ -8,7 +8,7 @@ on:
       release_tag:
         description: Release tag to receive the built assets
         required: true
-        default: v1.1.0-beta.6
+        default: v1.1.0-beta.7
 
 permissions:
   contents: write
@@ -41,6 +41,13 @@ jobs:
         run: |
           set -o pipefail
           bash gradlew assemble --stacktrace --info 2>&1 | tee build.log
+
+      - name: Upload build log when the build fails
+        if: steps.build.outcome != 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-build-log-${{ github.run_id }}
+          path: build.log
 
       - name: Publish build log to the pull request when the build fails
         if: steps.build.outcome != 'success'
