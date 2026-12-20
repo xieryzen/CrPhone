@@ -92,6 +92,7 @@ public class Phone implements ClientModInitializer {
  long now(){return System.currentTimeMillis();}
  boolean visible(){return walking&&mc.currentScreen==null||mc.currentScreen instanceof Panel;}
  boolean controls(){return walking&&mc.player!=null&&mc.currentScreen==null;}
+ boolean callActive(){return !status.isEmpty();}
  void open(){
   walking=true;opened=now();go(status.isEmpty()?0:7);
  }
@@ -160,10 +161,10 @@ public class Phone implements ClientModInitializer {
     while(flip.wasPressed())flipCamera();
     while(delete.wasPressed())deletePost();
    }else {while(extra.wasPressed()){}while(flip.wasPressed()){}while(delete.wasPressed()){}}
-   camera(visible()&&(app==3||audio!=null));
+   camera(visible()&&(app==3||callActive()));
    if(cameraMode)mc.options.setPerspective(selfie?Perspective.THIRD_PERSON_FRONT:Perspective.FIRST_PERSON);
   });
-   WorldRenderEvents.END_MAIN.register(context->{if(visible()&&mc.world!=null&&(app==3||audio!=null))capture();});
+   WorldRenderEvents.END_MAIN.register(context->{if(visible()&&mc.world!=null&&(app==3||callActive()))capture();});
   HudElementRegistry.addLast(Identifier.of("crphone","hud"),(g,t)->{
    if(controls()&&mc.world!=null)draw(g,g.getScaledWindowWidth(),g.getScaledWindowHeight());
   });
@@ -239,32 +240,37 @@ public class Phone implements ClientModInitializer {
     partner=w.peer();status=w.op();go(7);
     if(status.equals("ring")){
      if(!walking){walking=true;opened=now();}
-     if(audio!=null)audio.stop();
-     audio=new Sound(s->mc.execute(()->notifyUser(s)));
-     audio.setVolume(speakerVolume);audio.startRing(660);
-     notifyUser("Panggilan video dari "+partner);
+     if(audio!=null)audio.stop();audio=null;
+     if(!VoicechatStatus.connected){
+      audio=new Sound(s->mc.execute(()->notifyUser(s)));
+      audio.setVolume(speakerVolume);audio.startRing(660);
+     }
+     notifyUser(VoicechatStatus.connected?"Panggilan masuk • audio Simple Voice Chat":"Panggilan video dari "+partner);
     }
     if(status.equals("wait"))notifyUser("Memanggil video "+partner+"...");
     if(status.equals("live")){
-     if(audio==null)audio=new Sound(s->mc.execute(()->notifyUser(s)));
-     audio.setVolume(speakerVolume);audio.stopRing();audio.resetPlayback();
+     if(VoicechatStatus.connected){audio=null;}
+     else{
+      if(audio==null)audio=new Sound(s->mc.execute(()->notifyUser(s)));
+      audio.setVolume(speakerVolume);audio.stopRing();audio.resetPlayback();
+     }
      audioOutSequence.set(0);videoOutSequence.set(0);remoteVideoSequence=-1;callStarted=now();
      if(!visible()){hang();return;}
     }
    }
    case "frame"->{
-    if(audio!=null&&partner.equalsIgnoreCase(w.peer())){
+    if(callActive()&&partner.equalsIgnoreCase(w.peer())){
      long sequence=mediaSequence(w.aux());
      if((sequence<0||sequence>remoteVideoSequence)&&!jpegFrame(w.aux())){
       remote=w.data();
       if(sequence>=0)remoteVideoSequence=sequence;
      }else if((sequence<0||sequence>remoteVideoSequence)&&decodingFrame.compareAndSet(false,true)){
-      int token=session;Sound call=audio;String source=w.peer();byte[] packet=w.data();
+      int token=session;String source=w.peer();byte[] packet=w.data();
       frameDecoder.execute(()->{
        try{
         byte[] decoded=decodeFrame(packet);
         if(decoded!=null)mc.execute(()->{
-         if(token==session&&audio==call&&partner.equalsIgnoreCase(source)&&(sequence<0||sequence>remoteVideoSequence)){
+         if(token==session&&callActive()&&partner.equalsIgnoreCase(source)&&(sequence<0||sequence>remoteVideoSequence)){
           remote=decoded;remoteVideoSequence=sequence;
          }
         });
@@ -301,8 +307,8 @@ public class Phone implements ClientModInitializer {
   if(capturing||now()<next||!cameraMode)return;
   next=now()+150;
   capturing=true;
-  int token=session;Sound call=audio;boolean front=selfie;String target=partner;
-  boolean sendVideo=call!=null&&!target.isBlank();
+  int token=session;boolean front=selfie;String target=partner;
+  boolean sendVideo=callActive()&&!target.isBlank();
   ScreenshotRecorder.takeScreenshot(mc.getFramebuffer(),image->{
    try(image){
     int sw=image.getWidth(),sh=image.getHeight();
@@ -315,14 +321,14 @@ public class Phone implements ClientModInitializer {
     mc.execute(()->{
      capturing=false;
      if(token!=session||!visible()||front!=selfie||!cameraMode)return;
-     if(sendVideo&&video!=null&&call==audio&&encodingFrame.compareAndSet(false,true)){
+     if(sendVideo&&video!=null&&callActive()&&encodingFrame.compareAndSet(false,true)){
       frameEncoder.execute(()->{
        EncodedFrame encoded=null;
        try{encoded=encodeFrame(video);}finally{encodingFrame.set(false);}
        if(encoded==null)return;
        EncodedFrame packet=encoded;
        mc.execute(()->{
-        if(token==session&&call==audio&&target.equalsIgnoreCase(partner)&&visible()){
+        if(token==session&&callActive()&&target.equalsIgnoreCase(partner)&&visible()){
          long sequence=videoOutSequence.incrementAndGet();
          send(new Wire("frame",target,"",(packet.jpeg()?"j:":"r:")+sequence,packet.data()));
         }
@@ -483,6 +489,7 @@ public class Phone implements ClientModInitializer {
    case 7->{
     if(status.equals("ring"))send(new Wire("accept",partner));
     else if(status.equals("wait")){hang();go(0);}
+    else if(VoicechatStatus.connected)notifyUser("Mic mengikuti Simple Voice Chat");
     else if(audio!=null){
      Sound a=audio;a.toggle(b->{
       if(audio!=a||!a.mic)return;
@@ -701,6 +708,7 @@ public class Phone implements ClientModInitializer {
      center(g,callState,132,status.equals("ring")?0xffffb36b:0xff75d7c4);
      if(status.equals("ring"))button(g,"Terima video",151);
      else if(status.equals("wait"))button(g,"Batalkan",151);
+     else if(VoicechatStatus.connected)button(g,"Mic: Simple Voice Chat",151);
      else if(audio!=null)button(g,audio.mic?"Matikan mic":"Aktifkan mic",151);
      center(g,"R • Ganti kamera",178,dim);center(g,"Delete • Akhiri panggilan",193,dim);
     }
