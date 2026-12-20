@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0-beta.8 — 20 Desember 2026
+
+- Mempertahankan capture Video Call pada **854×480 (480p)** dan menaikkan detail decode preview menjadi **480×270** sebelum ditampilkan di HUD.
+- Menaikkan kualitas JPEG adaptif agar gambar lebih tajam tanpa melewati batas packet `wire2`.
+- Menambahkan preview kamera lokal kecil selama panggilan video.
+
 ## 1.1.0-beta.7 — 20 Desember 2026
 
 - Menambahkan integrasi opsional **Simple Voice Chat** untuk memakai Opus, jitter buffer, UDP, dan playback audio SVC.

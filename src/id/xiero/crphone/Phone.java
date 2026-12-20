@@ -36,7 +36,8 @@ import net.minecraft.util.Identifier;
 public class Phone implements ClientModInitializer {
  static final int FRAME_WIDTH=160,FRAME_HEIGHT=90,FRAME_BYTES=FRAME_WIDTH*FRAME_HEIGHT*2;
  static final int VIDEO_WIDTH=854,VIDEO_HEIGHT=480,VIDEO_RAW_BYTES=VIDEO_WIDTH*VIDEO_HEIGHT*2;
- static final int VIDEO_DISPLAY_WIDTH=320,VIDEO_DISPLAY_HEIGHT=180,VIDEO_DISPLAY_BYTES=VIDEO_DISPLAY_WIDTH*VIDEO_DISPLAY_HEIGHT*2;
+ // Keep the decoded preview at 480p-equivalent detail before the HUD scales it down.
+ static final int VIDEO_DISPLAY_WIDTH=480,VIDEO_DISPLAY_HEIGHT=270,VIDEO_DISPLAY_BYTES=VIDEO_DISPLAY_WIDTH*VIDEO_DISPLAY_HEIGHT*2;
  static final int MAX_MEDIA_BYTES=Wire.MAX_DATA;
  record EncodedFrame(byte[] data,boolean jpeg){}
  static Phone INSTANCE;
@@ -69,9 +70,10 @@ public class Phone implements ClientModInitializer {
  final List<byte[]> photos=new ArrayList<>();
  final List<LocalPhotos.Photo> photoMeta=new ArrayList<>();
  final Identifier textureId=Identifier.of("crphone","display");
- NativeImageBackedTexture texture;
- int textureWidth,textureHeight;
- byte[] shown,preview,attachment;
+ final Identifier selfTextureId=Identifier.of("crphone","self-preview");
+ NativeImageBackedTexture texture,selfTexture;
+ int textureWidth,textureHeight,selfTextureWidth,selfTextureHeight;
+ byte[] shown,selfShown,preview,attachment;
  volatile byte[] remote;
  String peer="",partner="",draft="",status="",notice="";
  String activeGroup="",commentPost="",typingName="";
@@ -172,7 +174,9 @@ public class Phone implements ClientModInitializer {
  void reset(){
   session++;hydrating=false;if(relay!=null)relay.close();relay=null;transport="";directory.clear();restoreCamera();stop();walking=false;gallery=null;feed.clear();photos.clear();inbox.clear();peer=draft=notice="";attachment=preview=shown=review=null;capturing=snap=false;go(0);
   if(texture!=null){mc.getTextureManager().destroyTexture(textureId);texture=null;}
-  textureWidth=textureHeight=0;shown=null;
+  if(selfTexture!=null){mc.getTextureManager().destroyTexture(selfTextureId);selfTexture=null;}
+  textureWidth=textureHeight=selfTextureWidth=selfTextureHeight=0;
+  shown=selfShown=null;
  }
  void notifyUser(String s){
   notice=s;until=now()+2600;
@@ -254,7 +258,7 @@ public class Phone implements ClientModInitializer {
       if(audio==null)audio=new Sound(s->mc.execute(()->notifyUser(s)));
       audio.setVolume(speakerVolume);audio.stopRing();audio.resetPlayback();
      }
-     audioOutSequence.set(0);videoOutSequence.set(0);remoteVideoSequence=-1;callStarted=now();
+     audioOutSequence.set(0);videoOutSequence.set(0);remoteVideoSequence=-1;preview=null;callStarted=now();
      if(!visible()){hang();return;}
     }
    }
@@ -321,6 +325,7 @@ public class Phone implements ClientModInitializer {
     mc.execute(()->{
      capturing=false;
      if(token!=session||!visible()||front!=selfie||!cameraMode)return;
+     if(sendVideo&&callActive())preview=photo;
      if(sendVideo&&video!=null&&callActive()&&encodingFrame.compareAndSet(false,true)){
       frameEncoder.execute(()->{
        EncodedFrame encoded=null;
@@ -351,27 +356,37 @@ public class Phone implements ClientModInitializer {
   }
   return b;
  }
- void picture(DrawContext g,byte[] b,int y){
+ void picture(DrawContext g,byte[] b,int y){picture(g,b,10,y,120,68,false);}
+ void pictureAt(DrawContext g,byte[] b,int x,int y,int width,int height){picture(g,b,x,y,width,height,false);}
+ void localPicture(DrawContext g,byte[] b,int x,int y,int width,int height){picture(g,b,x,y,width,height,true);}
+ void picture(DrawContext g,byte[] b,int x,int y,int drawWidth,int drawHeight,boolean secondary){
   int width=b==null?-1:b.length==FRAME_BYTES?FRAME_WIDTH:b.length==VIDEO_DISPLAY_BYTES?VIDEO_DISPLAY_WIDTH:-1;
   int height=width==FRAME_WIDTH?FRAME_HEIGHT:width==VIDEO_DISPLAY_WIDTH?VIDEO_DISPLAY_HEIGHT:-1;
-  if(width<0){box(g,10,y,120,68,0xff202c40);return;}
-  if(texture==null||textureWidth!=width||textureHeight!=height){
-   if(texture!=null)mc.getTextureManager().destroyTexture(textureId);
-   texture=new NativeImageBackedTexture("CrPhone",width,height,false);
-   textureWidth=width;textureHeight=height;
-   mc.getTextureManager().registerTexture(textureId,texture);shown=null;
+  if(width<0){box(g,x,y,drawWidth,drawHeight,0xff202c40);return;}
+  Identifier id=secondary?selfTextureId:textureId;
+  NativeImageBackedTexture current=secondary?selfTexture:texture;
+  int currentWidth=secondary?selfTextureWidth:textureWidth;
+  int currentHeight=secondary?selfTextureHeight:textureHeight;
+  if(current==null||currentWidth!=width||currentHeight!=height){
+   if(current!=null)mc.getTextureManager().destroyTexture(id);
+   current=new NativeImageBackedTexture(secondary?"CrPhone self preview":"CrPhone",width,height,false);
+   if(secondary){selfTexture=current;selfTextureWidth=width;selfTextureHeight=height;selfShown=null;}
+   else{texture=current;textureWidth=width;textureHeight=height;shown=null;}
+   mc.getTextureManager().registerTexture(id,current);
   }
-  if(b!=shown){
-   var img=texture.getImage();int k=0;
+  byte[] previous=secondary?selfShown:shown;
+  if(b!=previous){
+   var img=current.getImage();int k=0;
    for(int j=0;j<height;j++)for(int i=0;i<width;i++){
     int c=(b[k++]&255)*256+(b[k++]&255);
     int red=(c>>11)&31,green=(c>>5)&63,blue=c&31;
     red=(red<<3)|(red>>2);green=(green<<2)|(green>>4);blue=(blue<<3)|(blue>>2);
     img.setColorArgb(i,j,0xff000000|(red<<16)|(green<<8)|blue);
    }
-   texture.upload();shown=b;
+   current.upload();
+   if(secondary)selfShown=b;else shown=b;
   }
-  g.drawTexture(RenderPipelines.GUI_TEXTURED,textureId,10,y,0,0,120,68,width,height,width,height);
+  g.drawTexture(RenderPipelines.GUI_TEXTURED,id,x,y,0,0,drawWidth,drawHeight,width,height,width,height);
  }
  List<String> names(){return directory.entrySet().stream().filter(e->e.getValue().endsWith("1")&&!blockedNames.contains(e.getKey())).map(Map.Entry::getKey).toList();}
  List<String> allNames(){return new ArrayList<>(directory.keySet());}
@@ -399,7 +414,8 @@ public class Phone implements ClientModInitializer {
     red=(red<<3)|(red>>2);green=(green<<2)|(green>>4);blue=(blue<<3)|(blue>>2);
     image.setRGB(x,y,(red<<16)|(green<<8)|blue);
    }
-   for(float quality:new float[]{.55f,.40f,.28f,.20f,.12f}){
+   // Try a sharper JPEG first, then step down only when the wire2 limit requires it.
+   for(float quality:new float[]{.78f,.68f,.58f,.48f,.38f,.30f,.22f,.16f,.12f}){
     byte[] compressed=jpeg(image,quality);
     if(compressed!=null&&compressed.length>0&&compressed.length<=MAX_MEDIA_BYTES)return new EncodedFrame(compressed,true);
    }
@@ -704,6 +720,9 @@ public class Phone implements ClientModInitializer {
     }
     case 7->{
      center(g,partner,42,white);picture(g,remote,56);
+     if(!status.equals("ring")&&preview!=null){
+      box(g,82,88,48,31,0xff0b111b);localPicture(g,preview,85,91,42,24);label(g,"YOU",87,117,white);
+     }
      String callState=status.equals("ring")?"Panggilan masuk":status.equals("wait")?"Menghubungkan video":"VIDEO CALL • "+callTimer();
      center(g,callState,132,status.equals("ring")?0xffffb36b:0xff75d7c4);
      if(status.equals("ring"))button(g,"Terima video",151);
