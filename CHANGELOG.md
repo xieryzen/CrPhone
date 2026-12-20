@@ -1,27 +1,33 @@
-# CrPhone
-## 1.1.0-beta.3 • 20 Desember 2026
-- Release revisi sosial dan Video Call: chat grup, undangan, reaksi, komentar, indikator mengetik, blokir, avatar, berbagi lokasi, peta pin, setelan, galeri bertanggal, dering panggilan, timer durasi, dan riwayat panggilan.
-- Menambahkan regression test `FeatureTest` untuk grup, reaksi, komentar, lokasi, avatar, dan persistence.
+# Changelog
 
-## 1.1.0-beta.2 • 20 Desember 2026
-- Menambah fitur sosial ala HandyPhone: chat grup dengan undangan, avatar foto, reaksi suka dan komentar feed, blokir kontak, indikator sedang mengetik, berbagi pin XYZ, dan setelan volume.
-- Menyimpan metadata tanggal serta posisi XYZ pada galeri lokal dan mendukung foto profil dari hasil kamera.
-- Memoles Video Call: layar dering, nada dering, penerimaan panggilan, timer durasi, kontrol mute mikrofon, volume speaker, POV RGB565, dan riwayat panggilan.
-- Memperbaiki ekstraksi dan konversi warna RGB565/RGB888 pada preview kamera serta menolak framebuffer kosong/putih.
-- Mendaftarkan semua pemain server saat join agar menu Kontak menampilkan pemain online dan offline yang pernah bergabung.
-- Mempertahankan aturan komunikasi: pesan dan panggilan tetap membutuhkan kontak yang disimpan dua arah.
+## 1.1.0-beta.3 — 20 December 2026
 
-## 1.1.0-beta.1 • 18 Desember 2026
-- HUD aktif sambil berjalan, lompat, sprint dan mouse look; panel ketik terpisah.
-- Kamera depan/belakang dengan review foto dan ganti kamera saat panggilan.
-- Kontak manual, online/offline, pesan offline, feed publik/kontak/terpilih, penghapusan posting, penyimpanan atomik.
-- Relay TLS opsional untuk server publik dan lintas server; akun ber-token.
-- Kunci publik updater tertanam, filter versi stabil. Protokol wire2 memerlukan pembaruan bersama.
+- Added HandyPhone-inspired social features: group chats, invitations, feed reactions, comments, typing indicators, blocking, avatars, location sharing, map pins, settings, and dated gallery metadata.
+- Improved Video Call with incoming ringtone, accept/reject flow, duration timer, microphone mute, speaker volume, POV camera switching, and call history.
+- Added server-side persistence for the new social data and `FeatureTest` coverage for groups, reactions, comments, locations, avatars, and persistence.
+- Published the Fabric mod JAR, standalone relay JAR, and `SHA256SUMS` in the GitHub release.
 
-## 1.0.0-beta.2 • 18 Desember 2026
-- Pemeriksaan rilis stabil, verifikasi Ed25519 dan SHA-256, backup serta instalasi saat keluar normal.
+## 1.1.0-beta.2 — 20 December 2026
 
-## 1.0.0-beta.1 • 18 Desember 2026
-- Rilis uji perdana untuk Fabric 1.21.11. Akses lewat tombol, enam aplikasi, tema, tampilan tengah dan mode berjalan.
-- Pesan langsung, lampiran foto, kamera, galeri dan feed sesi.
-- Panggilan dua pemain dengan gambar game dan mikrofon opsional. Pemeriksaan penerima, batas paket, penghentian saat keluar dan batas waktu undangan.
+- Fixed RGB565/RGB888 extraction and conversion in the camera preview.
+- Rejected empty or all-white framebuffers during camera capture.
+- Registered players when they join so the Contacts app can show online and offline players.
+- Preserved the mutual-contact requirement for messages and calls.
+
+## 1.1.0-beta.1 — 18 December 2026
+
+- Kept the phone HUD active while walking, jumping, sprinting, and looking around; added a separate text panel.
+- Added rear/selfie camera preview, photo review, and camera switching during calls.
+- Added contacts, online/offline status, offline messages, public/contact/private feed posts, post deletion, and atomic persistence.
+- Added an optional TLS relay for public servers and cross-server communication with token-based accounts.
+- Added the embedded updater public key, stable-release filtering, and the `wire2` protocol.
+
+## 1.0.0-beta.2 — 18 December 2026
+
+- Added stable-release checks, Ed25519 and SHA-256 verification, backups, and shutdown-time installation.
+
+## 1.0.0-beta.1 — 18 December 2026
+
+- First Fabric 1.21.11 test release with keybind access, themes, a centered phone view, and walk mode.
+- Added direct messages, photo attachments, camera, gallery, and a session feed.
+- Added two-player calls with game POV frames and optional microphone audio, including recipient checks, packet limits, disconnect handling, and call timeouts.
