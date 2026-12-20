@@ -94,7 +94,7 @@ public class Phone implements ClientModInitializer {
  String activeGroup="",commentPost="",typingName="";
  int editorMode;
  int app,idx,sel,accent,session;
- long callStarted,typingUntil,lastTyping;
+ long callStarted,dialPendingAt,typingUntil,lastTyping;
  int speakerVolume=80;
  long next,until,opened;
  boolean big,walking,capturing,snap;
@@ -113,7 +113,10 @@ public class Phone implements ClientModInitializer {
  void open(){
   walking=true;opened=now();go(status.isEmpty()?0:7);
  }
- void closePhone(){hang();restoreCamera();walking=false;if(mc.currentScreen instanceof Panel)mc.setScreen(null);}
+ // Hiding the phone must never send a hang-up. The server owns the call lifecycle.
+ void closePhone(){restoreCamera();walking=false;if(mc.currentScreen instanceof Panel)mc.setScreen(null);if(callActive())notifyUser("HP disembunyikan • video dijeda • Z buka lagi");}
+ boolean liveCall(){return "live".equals(status);}
+ boolean cameraWanted(){return visible()&&(app==3||liveCall());}
  void restoreCamera(){if(previousPerspective!=null){mc.options.setPerspective(previousPerspective);previousPerspective=null;}cameraMode=false;selfie=false;}
  void camera(boolean active){
   if(active&&!cameraMode){previousPerspective=mc.options.getPerspective();cameraMode=true;selfie=false;preview=null;snap=false;mc.options.setPerspective(Perspective.FIRST_PERSON);}
@@ -171,18 +174,19 @@ public class Phone implements ClientModInitializer {
   ClientPlayConnectionEvents.DISCONNECT.register((handler,client)->reset());
   ClientTickEvents.END_CLIENT_TICK.register(c->{
    if(c.player==null)return;
-   if(walking&&c.currentScreen!=null&&!(c.currentScreen instanceof Panel)){closePhone();}
+   // Other screens temporarily hide the HUD; resume it when the screen closes.
    while(key.wasPressed()&&c.currentScreen==null){if(walking)closePhone();else open();}
    if(controls()){
     while(extra.wasPressed())special();
     while(flip.wasPressed())flipCamera();
     while(delete.wasPressed())deletePost();
    }else {while(extra.wasPressed()){}while(flip.wasPressed()){}while(delete.wasPressed()){}}
+   if(dialPendingAt!=0&&now()-dialPendingAt>8000){hang();go(2);notifyUser("Server belum merespons panggilan");}
    videoStats();
-   camera(visible()&&(app==3||callActive()));
+   camera(cameraWanted());
    if(cameraMode)mc.options.setPerspective(selfie?Perspective.THIRD_PERSON_FRONT:Perspective.FIRST_PERSON);
   });
-   WorldRenderEvents.END_MAIN.register(context->{if(visible()&&mc.world!=null&&(app==3||callActive()))capture();});
+   WorldRenderEvents.END_MAIN.register(context->{if(cameraWanted()&&mc.world!=null)capture();});
   HudElementRegistry.addLast(Identifier.of("crphone","hud"),(g,t)->{
    if(controls()&&mc.world!=null)draw(g,g.getScaledWindowWidth(),g.getScaledWindowHeight());
   });
@@ -248,16 +252,17 @@ public class Phone implements ClientModInitializer {
    case "post"->{
     feed.removeIf(p->p.aux().equals(w.aux()));add(feed,w,64);
    }
-   case "blocked"->notifyUser("Kontak tidak tersedia atau diblokir");
+   case "blocked"->callError("Kontak tidak tersedia atau diblokir");
    case "photo","text","sent"->{
     inbox.removeIf(p->p.aux().equals(w.aux()));add(inbox,w,64);
     if(!hydrating){if(!w.op().equals("sent"))notifyUser("Pesan "+w.peer());else notifyUser("Terkirim");}
    }
-   case "offline"->notifyUser("Tidak tersedia");
-   case "busy"->notifyUser("Sedang sibuk");
-   case "slow"->notifyUser("Coba lagi nanti");
+   case "offline"->callError("Tidak tersedia");
+   case "busy"->callError("Sedang sibuk");
+   case "slow"->callError("Coba lagi nanti");
    case "ring","wait","live"->{
-    partner=w.peer();status=w.op();go(7);
+    if(!w.op().equals("ring")&&(!callActive()||!partner.equalsIgnoreCase(w.peer())))return;
+    dialPendingAt=0;partner=w.peer();status=w.op();go(7);
     if(status.equals("ring")){
      if(!walking){walking=true;opened=now();}
      if(audio!=null)audio.stop();audio=null;
@@ -269,13 +274,13 @@ public class Phone implements ClientModInitializer {
     }
     if(status.equals("wait"))notifyUser("Memanggil video "+partner+"...");
     if(status.equals("live")){
-     if(VoicechatStatus.connected){audio=null;}
+     if(VoicechatStatus.connected){if(audio!=null)audio.stop();audio=null;}
      else{
       if(audio==null)audio=new Sound(s->mc.execute(()->notifyUser(s)));
       audio.setVolume(speakerVolume);audio.stopRing();audio.resetPlayback();
      }
      audioOutSequence.set(0);videoOutSequence.set(0);remoteVideoSequence=-1;preview=null;callStarted=now();stream.reset();videoStatAt=callStarted;videoReceived=displayFps=0;
-     if(!visible()){hang();return;}
+     // The player may be in inventory or Simple Voice Chat settings. Do not hang up.
     }
    }
    case "frame"->{
@@ -308,11 +313,18 @@ public class Phone implements ClientModInitializer {
      else audio.enqueue(w.data(),sequence);
     }
    }
-   case "end"->{stop();go(0);notifyUser("Panggilan selesai");}
+   case "end"->{if(callActive()&&partner.equalsIgnoreCase(w.peer())){stop();go(0);notifyUser("Panggilan selesai");}}
   }
  }
  int parseInt(String s,int fallback){try{return Integer.parseInt(s);}catch(Exception e){return fallback;}}
- void stop(){restoreCamera();if(audio!=null)audio.stop();audio=null;partner=status="";remote=null;callStarted=0;audioOutSequence.set(0);videoOutSequence.set(0);remoteVideoSequence=-1;}
+ void callError(String message){if(dialPendingAt!=0){stop();go(2);}notifyUser(message);}
+ void dial(String target){
+  if(callActive()){go(7);return;}
+  if(!online(target)){notifyUser("Kontak offline");return;}
+  if(!(mc.getNetworkHandler()!=null&&ClientPlayNetworking.canSend(Wire.ID))&&(relay==null||!relay.ready)){notifyUser("Server CrPhone belum terhubung");return;}
+  partner=target;status="wait";dialPendingAt=now();go(7);send(new Wire("dial",target));
+ }
+ void stop(){dialPendingAt=0;restoreCamera();if(audio!=null)audio.stop();audio=null;partner=status="";remote=null;callStarted=0;audioOutSequence.set(0);videoOutSequence.set(0);remoteVideoSequence=-1;}
  void hang(){if(!status.isEmpty())send(new Wire("end",partner));stop();}
  void go(int page){app=page;idx=sel=0;draft="";if(page!=8)attachment=null;}
  String groupAt(int i){return new ArrayList<>(groups.keySet()).get(i);}
@@ -333,7 +345,7 @@ public class Phone implements ClientModInitializer {
   int videoWidth=stream.profile().width;
   capturing=true;encodingFrame.set(true);
   int token=session;long started=callStarted;boolean front=selfie;String target=partner;
-  ScreenshotRecorder.takeScreenshot(mc.getFramebuffer(),image->frameEncoder.execute(()->{
+  try { ScreenshotRecorder.takeScreenshot(mc.getFramebuffer(),image->frameEncoder.execute(()->{
    byte[] small=null,photo=null,video=null;
    try(image){
     int sw=image.getWidth(),sh=image.getHeight();
@@ -351,7 +363,7 @@ public class Phone implements ClientModInitializer {
    byte[] thumb=small,shot=photo,packet=video;
    mc.execute(()->{
     capturing=false;encodingFrame.set(false);
-    if(token!=session||!visible()||front!=selfie||!cameraMode)return;
+    if(token!=session||!cameraWanted()||front!=selfie||!cameraMode||(live&&started!=callStarted))return;
     if(thumb==null){if(take){snap=false;notifyUser("Kamera gagal");}return;}
     preview=thumb;
     if(take&&app==3){snap=false;if(shot!=null){review=shot;go(11);}else notifyUser("Foto gagal dikodekan");}
@@ -359,7 +371,7 @@ public class Phone implements ClientModInitializer {
      long seq=videoOutSequence.incrementAndGet();send(new Wire("frame",target,"","j:"+seq,packet));
     }
    });
-  }));
+  })); } catch (RuntimeException e) {capturing=false;encodingFrame.set(false);if(take){snap=false;notifyUser("Kamera gagal");}}
  }
  BufferedImage sampleImage(NativeImage image,int width,int height){
   int sw=image.getWidth(),sh=image.getHeight(),w=Math.min(sw,(int)((long)sh*16/9)),h=Math.min(sh,(int)((long)sw*9/16));
@@ -447,7 +459,7 @@ public class Phone implements ClientModInitializer {
   idx=Math.floorMod(idx+step,Math.max(1,count()));
  }
  void back(){
-  if(app==7){hang();go(0);}
+  if(app==7)closePhone();
   else if(app==0)closePhone();
   else if(app==11){review=null;go(3);}
   else if(app==8){go(attachment!=null?4:0);mc.setScreen(null);}
@@ -460,7 +472,7 @@ public class Phone implements ClientModInitializer {
   idx=Math.min(idx,count()-1);
   switch(app){
    case 0->go(idx==6?10:idx==7?12:idx==8?13:idx+1);
-   case 1,2->{peer=names().get(idx);if(app==2)send(new Wire("dial",peer));else compose(peer,null,0);}
+   case 1,2->{peer=names().get(idx);if(app==2)dial(peer);else compose(peer,null,0);}
    case 3->{snap=true;notifyUser("Mengambil foto HD...");}
    case 4->compose("",photos.get(idx),1);
    case 5->{
@@ -471,7 +483,7 @@ public class Phone implements ClientModInitializer {
    case 6->{accent=idx;go(0);}
    case 7->{
     if(status.equals("ring"))send(new Wire("accept",partner));
-    else if(status.equals("wait")){hang();go(0);}
+    else if(status.equals("wait"))notifyUser("Menunggu jawaban • Delete untuk batal");
     else if(VoicechatStatus.connected)notifyUser("Mic mengikuti Simple Voice Chat");
     else if(audio!=null){
      Sound a=audio;a.toggle(b->{
@@ -480,7 +492,7 @@ public class Phone implements ClientModInitializer {
       long sequence=audioOutSequence.incrementAndGet();
       send(new Wire("pcm",target,"","u:"+sequence,Sound.encodeUlaw(b)));
      });
-    }else back();
+    }else notifyUser("Audio belum tersedia");
    }
    case 8->{
     if(attachment!=null&&sel>0&&!isGroup(peer)){
@@ -536,7 +548,7 @@ public class Phone implements ClientModInitializer {
   else if(app==4&&count()>0){var players=names();if(players.isEmpty()){notifyUser("Tidak ada kontak");return;}compose(players.getFirst(),photos.get(idx),0);}
   else if(app==5&&count()>0){beginComment(feed.get(idx).aux().split(":",3)[0]);}
   else if(app==6)go(14);
-  else if(app==7){hang();go(0);}
+  else if(app==7)big=!big;
   else if(app==8&&attachment!=null){var n=names();if(!n.isEmpty()){peer=n.get((n.indexOf(peer)+1+n.size())%n.size());}}
   else if(app==9&&!inbox.isEmpty()&&inbox.get(idx).data().length>0){addPhoto(inbox.get(idx).data());savePhotos();notifyUser("Foto disimpan");}
   else if(app==10&&count()>0){
@@ -694,10 +706,10 @@ public class Phone implements ClientModInitializer {
      String callState=status.equals("ring")?"Panggilan masuk":status.equals("wait")?"Menghubungkan video":"VIDEO CALL • "+callTimer();
      var rs=Media.pixelSize(remote);if(rs!=null)center(g,rs.height()+"p / "+displayFps+" FPS",126,0xff75d7c4);center(g,callState,138,status.equals("ring")?0xffffb36b:0xff75d7c4);
      if(status.equals("ring"))button(g,"Terima video",151);
-     else if(status.equals("wait"))button(g,"Batalkan",151);
+     else if(status.equals("wait"))button(g,"Menunggu jawaban",151);
      else if(VoicechatStatus.connected)button(g,"Mic: Simple Voice Chat",151);
      else if(audio!=null)button(g,audio.mic?"Matikan mic":"Aktifkan mic",151);
-     center(g,"R • Ganti kamera",178,dim);center(g,"Delete • Akhiri panggilan",193,dim);
+     if(liveCall())center(g,"R • Ganti kamera",178,dim);center(g,"Delete • Akhiri panggilan",193,dim);center(g,"Z • Sembunyikan HP",207,dim);
     }
     case 8->{
      if(attachment!=null){picture(g,attachment,42);center(g,"Tab • Ganti tujuan",116,dim);}
