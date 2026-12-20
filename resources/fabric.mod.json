@@ -22,6 +22,9 @@
     "fabric-api": ">=0.141.4",
     "java": ">=21"
   },
+  "suggests": {
+    "voicechat": ">=2.5.0"
+  },
   "mixins": [
     "crphone.mixins.json"
   ]
