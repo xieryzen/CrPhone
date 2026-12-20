@@ -1,34 +1,136 @@
 # CrPhone 1.1.0-beta.3
-**Xiero** • Minecraft Java 1.21.11 • Fabric • Java 21 • MIT
 
-CrPhone adds a smartphone, messaging, photo sharing and in-game POV video calls. It opens without an inventory item. This revision adds the HandyPhone-inspired social layer: group chats, profile avatars, feed reactions, blocking, typing status, map pins and dated local gallery entries.
+**CrPhone** is a smartphone-style Minecraft mod for **Minecraft Java 1.21.11**, **Fabric**, and **Java 21**. It provides direct messages, photo sharing, social feeds, group chats, in-game location pins, and POV video calls without requiring a phone item.
+
+> This is a pre-release. The `v1.1.0-beta.3` release is installed manually; it does not include the signed updater metadata used by stable releases.
+
+## Highlights
+
+| Feature | Included |
+| --- | --- |
+| Direct messages | Online and offline delivery, photo attachments, typing indicator |
+| Contacts | Online/offline directory with mutual-save protection |
+| Group chats | Create groups, invite players, accept invitations, leave groups |
+| Social feed | Public, contacts-only, and private photo posts with likes and comments |
+| Camera and gallery | Rear/selfie POV, local gallery, capture date, capture coordinates, avatar photo |
+| Location | Share Minecraft XYZ coordinates and view saved pins on the in-game map |
+| Video Call | Incoming ringtone, accept/reject screen, POV video, optional microphone, timer, mute, and camera switching |
+| Phone customization | Four themes, phone-size control, and speaker-volume control |
 
 ## Installation
-Install Fabric Loader 0.18.4 and Fabric API 0.141.4+1.21.11. Put the mod JAR in every player's mods folder. For a Fabric server, also place it in the server's mods folder. All players who use communication must use this version (wire2). Singleplayer supports camera and gallery. Previous beta protocol is incompatible.
+
+### Client and native Fabric server
+
+1. Install **Java 21**.
+2. Install **Fabric Loader 0.18.4 or newer** for Minecraft 1.21.11.
+3. Install **Fabric API 0.141.4+1.21.11 or newer**.
+4. Download `CrPhone-1.1.0-beta.3+mc1.21.11.jar` from the [v1.1.0-beta.3 release](https://github.com/xieryzen/CrPhone/releases/tag/v1.1.0-beta.3).
+5. Put the CrPhone JAR in the `mods` folder of every client and in the native Fabric server's `mods` folder.
+6. Restart Minecraft and the server.
+
+Every player who communicates through the native server must use the same CrPhone wire protocol. Do not mix this beta with older incompatible beta builds.
+
+### Optional external relay
+
+Use the relay only when the Minecraft server does not have CrPhone installed, or when players need to communicate across separate Minecraft servers.
+
+- Download `CrPhone-Relay-1.1.0-beta.3.jar` from the release page.
+- Run it as a standalone Java 21 service.
+- Configure TLS, accounts, and client credentials using [`RELAY.md`](RELAY.md).
+- Relay users must use matching CrPhone versions and valid relay credentials.
+
+The native Minecraft transport takes priority when the server has CrPhone installed.
 
 ## Controls
-- **Z**: open/close the phone. WASD, jump, sprint, and mouse look remain available when holding the phone.
-- Scroll or mouse wheel: select an app or entry. Left click opens/selects; right click returns; middle click changes phone size. While the phone is active, these clicks operate the phone instead of attacking, placing blocks or changing hotbar slots.
-- **G**: extra action (history from Messages; gallery from Camera; send photo from Gallery; message a saved contact).
-- **R**: switch rear / selfie camera in Camera or an accepted video call. The previous Minecraft perspective is restored on exit.
-- **Delete**: remove your own selected feed post; in a group, leave the selected group.
-- **Group**: open Grup, use G to create a group, select a group and use G to invite a saved player. Click a group to chat; invitations appear in Riwayat and Grup.
-- **Peta**: select a saved contact and click to share your current XYZ position. Received pins are kept in Riwayat and shown on the map. Location is server-side data, not a web map.
-- **Feed**: click a post to like it; G opens a comment editor. The feed shows reaction and comment counts. G on Kontak toggles block/unblock for a saved contact.
-- **Profil dan setelan**: after taking a photo, choose Jadikan avatar. Tema changes the accent; G opens Setelan for volume and status controls.
-- The caption/messages text panel pauses movement while typing. Scroll selects posting privacy; Tab cycles saved contacts; Enter sends; Esc returns to HUD. All phone keybinds can be changed in Minecraft Controls.
-- Select Camera, take photo, then select Save, Post, Send or Retake. Gallery persists on the local client. A public/contacts/selected-contact post can include a caption. Feed is photo-only.
-- Contacts lists previously registered CrPhone users, including offline users. Click toggles save/remove; messaging and calling require both users to have saved each other. Offline messages appear on next login. Feed privacy is enforced by the server, including after a contact is removed.
-- **Video Call**: choose an online saved contact in Panggil; the recipient sees a ringing screen and selects Terima video. The call streams a 160x90 game POV and optional microphone audio, shows a duration timer, rings incoming calls, starts muted, and can be ended with Delete/right click. R switches rear/selfie game POV; no webcam. Prefer a headset and keep mic muted when not needed.
 
-## Native server and public servers
-Native Fabric uses the Minecraft server as transport. For servers without CrPhone server-side, both clients must have the same TLS relay and credentials. Relay also works between different Minecraft servers. A relay is a separate Java service, not a Minecraft plugin: use CrPhone-Relay-1.1.0-beta.3.jar and the instructions in RELAY.md. Relay is not hosted by the mod and is opt-in, disabled until configured. On a server with CrPhone installed, the native transport takes precedence.
+| Control | Action |
+| --- | --- |
+| `Z` | Open or close CrPhone |
+| Scroll / mouse wheel | Select an app, contact, post, or gallery entry |
+| Left click | Open or confirm the selected item |
+| Right click | Go back; ends an active call from the call screen |
+| Middle click | Toggle phone size |
+| `G` | Context action for the current app |
+| `R` | Switch rear/selfie POV in Camera or Video Call |
+| `Delete` | Delete your feed post, leave a selected group, or end a Video Call |
+| `Tab` | Cycle saved contacts while composing a message or photo post |
+| `Enter` | Send or confirm text-panel actions |
+| `Esc` | Return from a text panel or page |
 
-## Data and limits
-Server stores contacts, 64 latest messages per player and 64 latest posts in world/crphone/data.bin, relay in its configured data directory. Gallery holds 32 dated photos per local account in config/crphone; each photo also records the local XYZ at capture time. Protect data directory and back it up. Data older than retention is removed; legacy beta.2 RAM data cannot be migrated. At most 128 registered identities per server/relay. Native deployments should use authenticated Minecraft accounts and a trustworthy operator. Relay accounts use individually provisioned random tokens, server TLS encryption, and verified hostnames. Neither native nor relay communication uses end-to-end encryption. Only accepted callers receive frames/audio. Camera uses game POV RGB565 160x90 at ~4 fps; voice PCM mono 16-bit/16 kHz. No webcam or continuous recording.
- 
-## Updates
-Mod checks signed stable releases from xieryzen/CrPhone on startup. Stable-only channel avoids automatically installing test releases; 1.1.0-beta.1 must be installed manually. Ed25519 public key is embedded, release signature and SHA-256 are checked, wrong mod/game version or downgrades are rejected. After regular shutdown, old JAR is backed up in config/crphone/backups and new JAR replaces it atomically. Force kill, file locks or read-only storage can prevent installation. Disable via config/crphone/disable-updates; restore a backup while stopped. Relay is a standalone service and must be upgraded manually.
- 
+WASD, jump, sprint, and mouse look remain available while the phone HUD is open. Mouse clicks are captured by the phone while the HUD or text panel is active.
+
+## Using the main apps
+
+### Messages and Contacts
+
+Open **Kontak**, select a player, and left-click to save or remove them. Messages and calls require both players to save each other. The directory includes players who are offline after they have joined the server once. Offline messages appear when the recipient next connects.
+
+Open **Pesan** to message a saved contact. `G` opens message history. The text panel supports normal typing, photo attachments, privacy selection, and contact cycling.
+
+### Groups
+
+Open **Grup** and press `G` to create a group. Select a group and press `G` again to invite a player. The invited player can accept the invitation from **Riwayat** or **Grup**. Left-click a group to open its chat; `Delete` leaves the selected group.
+
+### Camera, gallery, avatar, and feed
+
+Open **Kamera**, press `R` to switch POV, and left-click to capture a photo. The review screen lets you save the photo, post it, send it, retake it, or set it as your avatar.
+
+The local gallery keeps up to 32 photos and records each photo's capture date and Minecraft XYZ coordinates. The gallery is stored on the client, not on the server.
+
+**Feed** supports three privacy modes:
+
+- **Public** — visible to everyone who is not blocked.
+- **Kontak saja** — visible to contacts allowed by the server.
+- **Private** — visible to the selected contact.
+
+Left-click a feed post to like it. Press `G` to write a comment. You can delete your own selected post with `Delete`.
+
+### Location and Video Call
+
+Open **Peta**, select a saved contact, and left-click to share your current Minecraft XYZ position. Received location messages appear in **Riwayat** and can be viewed on the map. The map is an in-game coordinate view; it is not a web map integration.
+
+To start a **Video Call**, open **Panggil** and select an online saved contact. The recipient receives a ringing screen and can choose **Terima video**. An accepted call sends the in-game POV at 160×90 RGB565 resolution and can send optional mono microphone audio at 16 kHz. Calls start with the microphone muted.
+
+During a call:
+
+- Left-click toggles the microphone.
+- `R` switches the rear/selfie game POV.
+- The call screen shows the duration timer.
+- `Delete` or right-click ends the call.
+
+CrPhone does not use a webcam. A headset is recommended.
+
+## Server data, limits, and privacy
+
+Native server data is stored in `world/crphone/data.bin`. Relay data is stored in the relay service's configured data directory. The client gallery is stored in `config/crphone/`.
+
+Current limits include:
+
+- 128 registered identities per server or relay.
+- 64 retained messages per player.
+- 64 retained feed posts.
+- 64 groups per server.
+- 32 comments per post.
+- 32 local gallery photos per client account.
+
+Communication is not end-to-end encrypted. A server or relay operator can read stored messages and inspect stored media. Only an accepted caller receives call frames and audio. Do not use CrPhone for sensitive information.
+
 ## Development
-`./gradlew clean build` (Windows: gradlew.bat clean build; Linux if needed `bash gradlew clean build`). Java 21, internet access. `./gradlew testCalls testUpdates testHub testFeatures relayJar`. Mod and relay output in build/libs. Release signing requires the original private key in ~/.config/crphone-sign/owner.pem (never commit or share it). See CHANGELOG.md. Original implementation inspired by the customer brief and HandyPhone's feature concept. No HandyPhone code/assets used.
+
+Requirements: Java 21 and internet access for Fabric/Minecraft dependencies.
+
+```bash
+# Build the mod and standalone relay JARs
+bash gradlew assemble
+
+# Run the standalone regression tasks
+bash gradlew testCalls testUpdates testHub testFeatures relayJar
+```
+
+Build outputs are written to `build/libs/`. The release workflow builds with `assemble`, then uploads the mod JAR, relay JAR, and `SHA256SUMS` to GitHub Releases.
+
+Release signing requires the original private key in `~/.config/crphone-sign/owner.pem`; never commit or share that key. See [`CHANGELOG.md`](CHANGELOG.md) and [`RELAY.md`](RELAY.md) for additional details.
+
+## License
+
+CrPhone is released under the MIT license. It is an independent implementation and includes no HandyPhone code or assets.
