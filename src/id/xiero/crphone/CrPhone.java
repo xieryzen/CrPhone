@@ -26,6 +26,7 @@ public class CrPhone implements ModInitializer {
     else hub.receive(n,w.message());
    }catch(Exception e){System.err.println("[CrPhone] Request failed: "+e);}
   });
+  ServerPlayConnectionEvents.JOIN.register((h,s,sender)->{if(hub!=null)hub.register(name(h.player));});
   ServerPlayConnectionEvents.DISCONNECT.register((h,s)->{if(hub!=null)hub.leave(name(h.player));});
   ServerTickEvents.END_SERVER_TICK.register(s->{if(hub!=null&&s.getTicks()%20==0)hub.tick();});
   ServerLifecycleEvents.SERVER_STOPPED.register(s->hub=null);

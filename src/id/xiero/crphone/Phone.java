@@ -103,7 +103,7 @@ public class Phone implements ClientModInitializer {
    camera(visible()&&(app==3||audio!=null));
    if(cameraMode)mc.options.setPerspective(selfie?Perspective.THIRD_PERSON_FRONT:Perspective.FIRST_PERSON);
   });
-  WorldRenderEvents.END_MAIN.register(context->{if(visible()&&mc.world!=null&&(app==3||audio!=null))capture();});
+   WorldRenderEvents.END_MAIN.register(context->{if(visible()&&mc.world!=null&&(app==3||audio!=null))capture();});
   HudElementRegistry.addLast(Identifier.of("crphone","hud"),(g,t)->{
    if(controls()&&mc.world!=null)draw(g,g.getScaledWindowWidth(),g.getScaledWindowHeight());
   });
@@ -163,12 +163,17 @@ public class Phone implements ClientModInitializer {
    try(image){
     byte[] b=new byte[28800];int k=0;
     int sw=image.getWidth(),sh=image.getHeight();
+    if(sw<1||sh<1)throw new IllegalStateException("Framebuffer kosong");
     int w=Math.min(sw,sh*16/9),h=Math.min(sh,sw*9/16);
     for(int y=0;y<90;y++)for(int x=0;x<160;x++){
      int c=image.getColorArgb((sw-w)/2+x*w/160,(sh-h)/2+y*h/90);
-     int rgb=((c>>8)&0xf800)|((c>>5)&0x7e0)|((c>>3)&31);
+     int r=(c>>16)&0xff,g=(c>>8)&0xff,bl=c&0xff;
+     int rgb=((r>>3)<<11)|((g>>2)<<5)|(bl>>3);
      b[k++]=(byte)(rgb>>8);b[k++]=(byte)rgb;
     }
+    int first=((b[0]&255)<<8)|(b[1]&255);boolean same=true;
+    for(int i=2;i<b.length;i+=2){if((((b[i]&255)<<8)|(b[i+1]&255))!=first){same=false;break;}}
+    if(same&&first>=0xff00)throw new IllegalStateException("Framebuffer belum siap");
     mc.execute(()->{
      if(token!=session)return;
      capturing=false;
@@ -189,7 +194,9 @@ public class Phone implements ClientModInitializer {
    var img=texture.getImage();int k=0;
    for(int j=0;j<90;j++)for(int i=0;i<160;i++){
     int c=(b[k++]&255)*256+(b[k++]&255);
-    img.setColorArgb(i,j,0xff000000|((c&0xf800)<<8)|((c&0x7e0)<<5)|((c&31)<<3));
+    int red=(c>>11)&31,green=(c>>5)&63,blue=c&31;
+    red=(red<<3)|(red>>2);green=(green<<2)|(green>>4);blue=(blue<<3)|(blue>>2);
+    img.setColorArgb(i,j,0xff000000|(red<<16)|(green<<8)|blue);
    }
    texture.upload();shown=b;
   }

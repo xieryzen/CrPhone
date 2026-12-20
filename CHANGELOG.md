@@ -1,4 +1,9 @@
 # CrPhone
+## 1.1.0-beta.2 • 20 Desember 2026
+- Memperbaiki ekstraksi dan konversi warna RGB565/RGB888 pada preview kamera serta menolak framebuffer kosong/putih.
+- Mendaftarkan semua pemain server saat join agar menu Kontak menampilkan pemain online dan offline yang pernah bergabung.
+- Mempertahankan aturan komunikasi: pesan dan panggilan tetap membutuhkan kontak yang disimpan dua arah.
+
 ## 1.1.0-beta.1 • 18 Desember 2026
 - HUD aktif sambil berjalan, lompat, sprint dan mouse look; panel ketik terpisah.
 - Kamera depan/belakang dengan review foto dan ganti kamera saat panggilan.
