@@ -11,6 +11,7 @@ record Wire(String op,String peer,String text,String aux,byte[] data) implements
  };
  public Id<Wire> getId(){return ID;}
  Wire(String op,String peer){this(op,peer,"","",new byte[0]);}
+ Wire(String op,String peer,String text){this(op,peer,text,"",new byte[0]);}
  Wire(String op,String peer,String text,byte[] data){this(op,peer,text,"",data);}
  Wire(Message m){this(m.op(),m.peer(),m.text(),m.aux(),m.data());}
  Message message(){return new Message(op,peer,text,aux,data);}

@@ -4,6 +4,7 @@ record Message(String op,String peer,String text,String aux,byte[] data) {
  static final byte[] EMPTY=new byte[0];
  Message(String op,String peer){this(op,peer,"","",EMPTY);}
  Message(String op,String peer,String text){this(op,peer,text,"",EMPTY);}
+ Message(String op,String peer,String text,String aux){this(op,peer,text,aux,EMPTY);}
  void write(DataOutput out)throws IOException{
   out.writeUTF(op);out.writeUTF(peer);out.writeUTF(text);out.writeUTF(aux);out.writeInt(data.length);out.write(data);
  }

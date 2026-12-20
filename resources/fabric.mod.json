@@ -6,7 +6,7 @@
   "authors": [
     "Xiero"
   ],
-  "description": "Foto, percakapan dan panggilan dari dalam Minecraft.",
+  "description": "Foto, chat pribadi dan grup, feed sosial, peta pin, serta video call dari dalam Minecraft.",
   "environment": "*",
   "entrypoints": {
     "main": [
