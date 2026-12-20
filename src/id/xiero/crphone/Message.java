@@ -11,7 +11,7 @@ record Message(String op,String peer,String text,String aux,byte[] data) {
  static Message read(DataInput in)throws IOException{
   String op=in.readUTF(),peer=in.readUTF(),text=in.readUTF(),aux=in.readUTF();
   int len=in.readInt();
-  if(op.length()>12||peer.length()>16||text.length()>180||aux.length()>64||len<0||len>28800)throw new IOException("Invalid packet");
+  if(op.length()>12||peer.length()>16||text.length()>180||aux.length()>64||len<0||len>Wire.MAX_DATA)throw new IOException("Invalid packet");
   byte[] data=new byte[len];in.readFully(data);return new Message(op,peer,text,aux,data);
  }
 }

@@ -1,4 +1,4 @@
-# CrPhone 1.1.0-beta.4
+# CrPhone 1.1.0-beta.5
 
 **CrPhone** adalah mod smartphone untuk **Minecraft Java 1.21.11 + Fabric**. Mod ini menyediakan chat, foto, feed sosial, grup, berbagi lokasi, dan Video Call langsung dari dalam game tanpa item tambahan.
 
@@ -27,7 +27,7 @@
 1. Install **Java 21**.
 2. Install **Fabric Loader 0.18.4 atau lebih baru** untuk Minecraft 1.21.11.
 3. Install **Fabric API 0.141.4+1.21.11 atau lebih baru**.
-4. Download `CrPhone-1.1.0-beta.4+mc1.21.11.jar` dari [GitHub Release](https://github.com/xieryzen/CrPhone/releases/tag/v1.1.0-beta.4).
+4. Download `CrPhone-1.1.0-beta.5+mc1.21.11.jar` dari [GitHub Release](https://github.com/xieryzen/CrPhone/releases/tag/v1.1.0-beta.5).
 5. Masukkan JAR ke folder `mods` semua client dan server Fabric.
 6. Jalankan ulang Minecraft dan server.
 
@@ -37,7 +37,7 @@ Semua pemain yang ingin berkomunikasi harus memakai versi CrPhone yang sama. Jan
 
 Gunakan relay jika server Minecraft tidak memasang CrPhone atau pemain berasal dari server yang berbeda.
 
-1. Download `CrPhone-Relay-1.1.0-beta.4.jar` dari halaman Release.
+1. Download `CrPhone-Relay-1.1.0-beta.5.jar` dari halaman Release.
 2. Jalankan sebagai service Java 21 terpisah.
 3. Atur TLS, akun, dan kredensial sesuai [`RELAY.md`](RELAY.md).
 
@@ -95,12 +95,12 @@ CrPhone memakai POV game, bukan webcam. Headset disarankan.
 
 ## Release dan development
 
-Download terbaru: [CrPhone v1.1.0-beta.4](https://github.com/xieryzen/CrPhone/releases/tag/v1.1.0-beta.4).
+Download terbaru: [CrPhone v1.1.0-beta.5](https://github.com/xieryzen/CrPhone/releases/tag/v1.1.0-beta.5).
 
 Asset release:
 
-- `CrPhone-1.1.0-beta.4+mc1.21.11.jar` — mod client/server.
-- `CrPhone-Relay-1.1.0-beta.4.jar` — relay eksternal opsional.
+- `CrPhone-1.1.0-beta.5+mc1.21.11.jar` — mod client/server.
+- `CrPhone-Relay-1.1.0-beta.5.jar` — relay eksternal opsional.
 - `SHA256SUMS` — checksum file.
 
 Untuk development, gunakan Java 21:
