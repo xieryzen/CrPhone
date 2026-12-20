@@ -21,6 +21,7 @@ import net.minecraft.client.texture.*;
 import net.minecraft.client.util.ScreenshotRecorder;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
+import org.lwjgl.glfw.GLFW;
 
 public class Phone implements ClientModInitializer {
  static Phone INSTANCE;
@@ -55,7 +56,9 @@ public class Phone implements ClientModInitializer {
  long callStarted,typingUntil,lastTyping;
  int speakerVolume=80;
  long next,until,opened;
- boolean big,walking,capturing,snap;
+  boolean big,walking,capturing,snap;
+  boolean polledLeft,polledRight,polledMiddle;
+  long lastMouseEvent;
  Sound audio;
  KeyBinding key;
  final String[] apps={"Pesan","Panggil","Kamera","Galeri","Feed","Tema","Kontak","Grup","Peta"};
@@ -108,10 +111,24 @@ public class Phone implements ClientModInitializer {
  }
  public static boolean click(int button,int action){
   Phone p=INSTANCE;if(p==null||!p.controls()||button>2)return false;
-  if(action==1){switch(button){case 0->p.action();case 1->p.back();case 2->p.big=!p.big;}}
+  if(action==GLFW.GLFW_PRESS){
+   p.lastMouseEvent=p.now();
+   switch(button){case 0->p.action();case 1->p.back();case 2->p.big=!p.big;}
+  }
   return true;
  }
  public static boolean wheel(double y){Phone p=INSTANCE;if(p==null||!p.controls()||y==0)return false;p.scroll(y>0?-1:1);return true;}
+ void pollMouse(){
+  long window=mc.getWindow().getHandle();
+  boolean left=GLFW.glfwGetMouseButton(window,GLFW.GLFW_MOUSE_BUTTON_LEFT)==GLFW.GLFW_PRESS;
+  boolean right=GLFW.glfwGetMouseButton(window,GLFW.GLFW_MOUSE_BUTTON_RIGHT)==GLFW.GLFW_PRESS;
+  boolean middle=GLFW.glfwGetMouseButton(window,GLFW.GLFW_MOUSE_BUTTON_MIDDLE)==GLFW.GLFW_PRESS;
+  if(!controls()){polledLeft=left;polledRight=right;polledMiddle=middle;return;}
+  if(left&&!polledLeft&&now()-lastMouseEvent>90){lastMouseEvent=now();action();}
+  if(right&&!polledRight&&now()-lastMouseEvent>90){lastMouseEvent=now();back();}
+  if(middle&&!polledMiddle&&now()-lastMouseEvent>90){lastMouseEvent=now();big=!big;}
+  polledLeft=left;polledRight=right;polledMiddle=middle;
+ }
 
  public void onInitializeClient(){
   INSTANCE=this;
@@ -132,6 +149,7 @@ public class Phone implements ClientModInitializer {
     while(flip.wasPressed())flipCamera();
     while(delete.wasPressed())deletePost();
    }else {while(extra.wasPressed()){}while(flip.wasPressed()){}while(delete.wasPressed()){}}
+   pollMouse();
    camera(visible()&&(app==3||audio!=null));
    if(cameraMode)mc.options.setPerspective(selfie?Perspective.THIRD_PERSON_FRONT:Perspective.FIRST_PERSON);
   });
@@ -141,7 +159,7 @@ public class Phone implements ClientModInitializer {
   });
  }
  void reset(){
-  session++;hydrating=false;if(relay!=null)relay.close();relay=null;transport="";directory.clear();restoreCamera();stop();walking=false;gallery=null;feed.clear();photos.clear();inbox.clear();peer=draft=notice="";attachment=preview=shown=review=null;capturing=snap=false;go(0);
+  session++;hydrating=false;if(relay!=null)relay.close();relay=null;transport="";directory.clear();restoreCamera();stop();walking=false;gallery=null;feed.clear();photos.clear();inbox.clear();peer=draft=notice="";attachment=preview=shown=review=null;capturing=snap=false;polledLeft=polledRight=polledMiddle=false;lastMouseEvent=0;go(0);
   if(texture!=null){mc.getTextureManager().destroyTexture(textureId);texture=null;}
  }
  void notifyUser(String s){
