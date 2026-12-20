@@ -2,6 +2,17 @@ package id.xiero.crphone;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import javax.imageio.IIOImage;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageWriteParam;
+import javax.imageio.ImageWriter;
+import javax.imageio.stream.ImageOutputStream;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -23,6 +34,8 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
 public class Phone implements ClientModInitializer {
+ static final int FRAME_WIDTH=160,FRAME_HEIGHT=90,FRAME_BYTES=FRAME_WIDTH*FRAME_HEIGHT*2,MAX_MEDIA_BYTES=28800;
+ record EncodedFrame(byte[] data,boolean jpeg){}
  static Phone INSTANCE;
  final Map<String,String> directory=new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
  final Map<String,byte[]> avatars=new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
@@ -42,12 +55,20 @@ public class Phone implements ClientModInitializer {
  boolean selfie,cameraMode,hydrating; byte[] review;
  KeyBinding extra,flip,delete;
  final MinecraftClient mc=MinecraftClient.getInstance();
+ final ExecutorService frameEncoder=mediaExecutor("CrPhone video encoder");
+ final ExecutorService frameDecoder=mediaExecutor("CrPhone video decoder");
+ final AtomicBoolean encodingFrame=new AtomicBoolean();
+ final AtomicBoolean decodingFrame=new AtomicBoolean();
+ final AtomicLong audioOutSequence=new AtomicLong();
+ final AtomicLong videoOutSequence=new AtomicLong();
+ volatile long remoteVideoSequence=-1;
  final List<Wire> feed=new ArrayList<>(),inbox=new ArrayList<>();
  final List<byte[]> photos=new ArrayList<>();
  final List<LocalPhotos.Photo> photoMeta=new ArrayList<>();
  final Identifier textureId=Identifier.of("crphone","display");
  NativeImageBackedTexture texture;
- byte[] shown,preview,remote,attachment;
+ byte[] shown,preview,attachment;
+ volatile byte[] remote;
  String peer="",partner="",draft="",status="",notice="";
  String activeGroup="",commentPost="",typingName="";
  int editorMode;
@@ -56,11 +77,14 @@ public class Phone implements ClientModInitializer {
  int speakerVolume=80;
  long next,until,opened;
  boolean big,walking,capturing,snap;
- Sound audio;
+ volatile Sound audio;
  KeyBinding key;
  final String[] apps={"Pesan","Panggil","Kamera","Galeri","Feed","Tema","Kontak","Grup","Peta"};
  final int[] colors={0xffed4266,0xff16b6ab,0xff9474f7,0xff398ced};
  final int white=0xfff7f7ff,dim=0xffb3bfd7;
+ static ExecutorService mediaExecutor(String name){
+  return Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,name);t.setDaemon(true);return t;});
+ }
  long now(){return System.currentTimeMillis();}
  boolean visible(){return walking&&mc.currentScreen==null||mc.currentScreen instanceof Panel;}
  boolean controls(){return walking&&mc.player!=null&&mc.currentScreen==null;}
@@ -218,17 +242,38 @@ public class Phone implements ClientModInitializer {
     if(status.equals("wait"))notifyUser("Memanggil video "+partner+"...");
     if(status.equals("live")){
      if(audio==null)audio=new Sound(s->mc.execute(()->notifyUser(s)));
-     audio.setVolume(speakerVolume);audio.stopRing();callStarted=now();
+     audio.setVolume(speakerVolume);audio.stopRing();audio.resetPlayback();
+     audioOutSequence.set(0);videoOutSequence.set(0);remoteVideoSequence=-1;callStarted=now();
      if(!visible()){hang();return;}
     }
    }
-   case "frame"->{if(audio!=null&&partner.equalsIgnoreCase(w.peer()))remote=w.data();}
-   case "pcm"->{if(audio!=null&&partner.equalsIgnoreCase(w.peer()))audio.queue.offer(w.data());}
+   case "frame"->{
+    if(audio!=null&&partner.equalsIgnoreCase(w.peer())){
+     long sequence=mediaSequence(w.aux());
+     if((sequence<0||sequence>remoteVideoSequence)&&!jpegFrame(w.aux())){
+      remote=w.data();
+      if(sequence>=0)remoteVideoSequence=sequence;
+     }else if((sequence<0||sequence>remoteVideoSequence)&&decodingFrame.compareAndSet(false,true)){
+      int token=session;Sound call=audio;String source=w.peer();byte[] packet=w.data();
+      frameDecoder.execute(()->{
+       try{
+        byte[] decoded=decodeFrame(packet);
+        if(decoded!=null)mc.execute(()->{
+         if(token==session&&audio==call&&partner.equalsIgnoreCase(source)&&(sequence<0||sequence>remoteVideoSequence)){
+          remote=decoded;remoteVideoSequence=sequence;
+         }
+        });
+       }finally{decodingFrame.set(false);}
+      });
+     }
+    }
+   }
+   case "pcm"->{if(audio!=null&&partner.equalsIgnoreCase(w.peer()))audio.enqueue(w.data(),mediaSequence(w.aux()));}
    case "end"->{stop();go(0);notifyUser("Panggilan selesai");}
   }
  }
  int parseInt(String s,int fallback){try{return Integer.parseInt(s);}catch(Exception e){return fallback;}}
- void stop(){restoreCamera();if(audio!=null)audio.stop();audio=null;partner=status="";remote=null;callStarted=0;}
+ void stop(){restoreCamera();if(audio!=null)audio.stop();audio=null;partner=status="";remote=null;callStarted=0;audioOutSequence.set(0);videoOutSequence.set(0);remoteVideoSequence=-1;}
  void hang(){if(!status.isEmpty())send(new Wire("end",partner));stop();}
  void go(int page){app=page;idx=sel=0;draft="";if(page!=8)attachment=null;}
  String groupAt(int i){return new ArrayList<>(groups.keySet()).get(i);}
@@ -243,16 +288,17 @@ public class Phone implements ClientModInitializer {
  }
  void capture(){
   if(capturing||now()<next||!cameraMode)return;
-  next=now()+225;capturing=true;
-  int token=session;Sound call=audio;boolean front=selfie;
+  next=now()+125;
+  capturing=true;
+  int token=session;Sound call=audio;boolean front=selfie;String target=partner;
   ScreenshotRecorder.takeScreenshot(mc.getFramebuffer(),image->{
    try(image){
-    byte[] b=new byte[28800];int k=0;
+    byte[] b=new byte[FRAME_BYTES];int k=0;
     int sw=image.getWidth(),sh=image.getHeight();
     if(sw<1||sh<1)throw new IllegalStateException("Framebuffer kosong");
     int w=Math.min(sw,sh*16/9),h=Math.min(sh,sw*9/16);
-    for(int y=0;y<90;y++)for(int x=0;x<160;x++){
-     int c=image.getColorArgb((sw-w)/2+x*w/160,(sh-h)/2+y*h/90);
+    for(int y=0;y<FRAME_HEIGHT;y++)for(int x=0;x<FRAME_WIDTH;x++){
+     int c=image.getColorArgb((sw-w)/2+x*w/FRAME_WIDTH,(sh-h)/2+y*h/FRAME_HEIGHT);
      int r=(c>>16)&0xff,g=(c>>8)&0xff,bl=c&0xff;
      int rgb=((r>>3)<<11)|((g>>2)<<5)|(bl>>3);
      b[k++]=(byte)(rgb>>8);b[k++]=(byte)rgb;
@@ -261,10 +307,22 @@ public class Phone implements ClientModInitializer {
     for(int i=2;i<b.length;i+=2){if((((b[i]&255)<<8)|(b[i+1]&255))!=first){same=false;break;}}
     if(same&&first>=0xff00)throw new IllegalStateException("Framebuffer belum siap");
     mc.execute(()->{
-     if(token!=session)return;
      capturing=false;
-     if(!visible()||front!=selfie||!cameraMode)return;
-     if(call!=null&&call==audio)send(new Wire("frame",partner,"",b));
+     if(token!=session||!visible()||front!=selfie||!cameraMode)return;
+     if(call!=null&&call==audio&&!target.isBlank()&&encodingFrame.compareAndSet(false,true)){
+      frameEncoder.execute(()->{
+       EncodedFrame encoded=null;
+       try{encoded=encodeFrame(b);}finally{encodingFrame.set(false);}
+       if(encoded==null)return;
+       EncodedFrame packet=encoded;
+       mc.execute(()->{
+        if(token==session&&call==audio&&target.equalsIgnoreCase(partner)&&visible()){
+         long sequence=videoOutSequence.incrementAndGet();
+         send(new Wire("frame",target,"",(packet.jpeg()?"j:":"r:")+sequence,packet.data()));
+        }
+       });
+      });
+     }
      if(app==3){preview=b;if(snap){snap=false;review=b;go(11);}}
     });
    }catch(Exception e){mc.execute(()->{capturing=false;notifyUser("Kamera gagal");});}
@@ -295,6 +353,67 @@ public class Phone implements ClientModInitializer {
  String callTimer(){
   if(callStarted<=0)return "00:00";
   long seconds=Math.max(0,(now()-callStarted)/1000);return String.format("%02d:%02d",seconds/60,seconds%60);
+ }
+ static long mediaSequence(String aux){
+  if(aux==null)return -1;
+  int colon=aux.indexOf(':');
+  if(colon<1||colon==aux.length()-1)return -1;
+  try{return Long.parseLong(aux.substring(colon+1));}catch(NumberFormatException e){return -1;}
+ }
+ static boolean jpegFrame(String aux){return aux!=null&&aux.startsWith("j:");}
+ static EncodedFrame encodeFrame(byte[] rgb565){
+  if(rgb565==null||rgb565.length!=FRAME_BYTES)return new EncodedFrame(rgb565,false);
+  try{
+   BufferedImage image=new BufferedImage(FRAME_WIDTH,FRAME_HEIGHT,BufferedImage.TYPE_INT_RGB);
+   int k=0;
+   for(int y=0;y<FRAME_HEIGHT;y++)for(int x=0;x<FRAME_WIDTH;x++){
+    int c=((rgb565[k++]&255)<<8)|(rgb565[k++]&255);
+    int red=(c>>11)&31,green=(c>>5)&63,blue=c&31;
+    red=(red<<3)|(red>>2);green=(green<<2)|(green>>4);blue=(blue<<3)|(blue>>2);
+    image.setRGB(x,y,(red<<16)|(green<<8)|blue);
+   }
+   for(float quality:new float[]{.60f,.45f,.30f}){
+    byte[] compressed=jpeg(image,quality);
+    if(compressed!=null&&compressed.length>0&&compressed.length<=MAX_MEDIA_BYTES)return new EncodedFrame(compressed,true);
+   }
+  }catch(Exception ignored){}
+  return new EncodedFrame(rgb565,false);
+ }
+ static byte[] jpeg(BufferedImage image,float quality){
+  Iterator<ImageWriter> writers=ImageIO.getImageWritersByFormatName("jpg");
+  if(!writers.hasNext())return null;
+  ImageWriter writer=writers.next();
+  ByteArrayOutputStream bytes=new ByteArrayOutputStream(8192);
+  try{
+   ImageOutputStream stream=ImageIO.createImageOutputStream(bytes);
+   if(stream==null)return null;
+   try(stream){
+    writer.setOutput(stream);
+    ImageWriteParam param=writer.getDefaultWriteParam();
+    if(param.canWriteCompressed()){
+     param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+     param.setCompressionQuality(quality);
+    }
+    writer.write(null,new IIOImage(image,null,null),param);
+   }
+   return bytes.toByteArray();
+  }catch(Exception e){return null;}finally{writer.dispose();}
+ }
+ static byte[] decodeFrame(byte[] compressed){
+  try(ByteArrayInputStream input=new ByteArrayInputStream(compressed)){
+   BufferedImage image=ImageIO.read(input);
+   if(image==null||image.getWidth()<1||image.getHeight()<1)return null;
+   byte[] rgb565=new byte[FRAME_BYTES];int k=0;
+   for(int y=0;y<FRAME_HEIGHT;y++)for(int x=0;x<FRAME_WIDTH;x++){
+    int sx=Math.min(image.getWidth()-1,x*image.getWidth()/FRAME_WIDTH);
+    int sy=Math.min(image.getHeight()-1,y*image.getHeight()/FRAME_HEIGHT);
+    int c=image.getRGB(sx,sy);
+    int red=(c>>16)&255,green=(c>>8)&255,blue=c&255;
+    int packed=((red>>3)<<11)|((green>>2)<<5)|(blue>>3);
+    rgb565[k++]=(byte)(packed>>8);rgb565[k++]=(byte)packed;
+   }
+   return rgb565;
+  }catch(Exception e){return null;}
  }
  String photoDate(int i){
   if(i<0||i>=photoMeta.size()||photoMeta.get(i).time()<=0)return "Tanggal tidak diketahui";
@@ -344,7 +463,12 @@ public class Phone implements ClientModInitializer {
     if(status.equals("ring"))send(new Wire("accept",partner));
     else if(status.equals("wait")){hang();go(0);}
     else if(audio!=null){
-     Sound a=audio;a.toggle(b->mc.execute(()->{if(audio==a&&a.mic&&visible())send(new Wire("pcm",partner,"",b));}));
+     Sound a=audio;a.toggle(b->{
+      if(audio!=a||!a.mic)return;
+      String target=partner;if(target.isBlank())return;
+      long sequence=audioOutSequence.incrementAndGet();
+      send(new Wire("pcm",target,"","a:"+sequence,b));
+     });
     }else back();
    }
    case 8->{
