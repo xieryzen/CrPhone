@@ -34,7 +34,10 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
 public class Phone implements ClientModInitializer {
- static final int FRAME_WIDTH=160,FRAME_HEIGHT=90,FRAME_BYTES=FRAME_WIDTH*FRAME_HEIGHT*2,MAX_MEDIA_BYTES=28800;
+ static final int FRAME_WIDTH=160,FRAME_HEIGHT=90,FRAME_BYTES=FRAME_WIDTH*FRAME_HEIGHT*2;
+ static final int VIDEO_WIDTH=854,VIDEO_HEIGHT=480,VIDEO_RAW_BYTES=VIDEO_WIDTH*VIDEO_HEIGHT*2;
+ static final int VIDEO_DISPLAY_WIDTH=320,VIDEO_DISPLAY_HEIGHT=180,VIDEO_DISPLAY_BYTES=VIDEO_DISPLAY_WIDTH*VIDEO_DISPLAY_HEIGHT*2;
+ static final int MAX_MEDIA_BYTES=Wire.MAX_DATA;
  record EncodedFrame(byte[] data,boolean jpeg){}
  static Phone INSTANCE;
  final Map<String,String> directory=new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
@@ -67,6 +70,7 @@ public class Phone implements ClientModInitializer {
  final List<LocalPhotos.Photo> photoMeta=new ArrayList<>();
  final Identifier textureId=Identifier.of("crphone","display");
  NativeImageBackedTexture texture;
+ int textureWidth,textureHeight;
  byte[] shown,preview,attachment;
  volatile byte[] remote;
  String peer="",partner="",draft="",status="",notice="";
@@ -167,6 +171,7 @@ public class Phone implements ClientModInitializer {
  void reset(){
   session++;hydrating=false;if(relay!=null)relay.close();relay=null;transport="";directory.clear();restoreCamera();stop();walking=false;gallery=null;feed.clear();photos.clear();inbox.clear();peer=draft=notice="";attachment=preview=shown=review=null;capturing=snap=false;go(0);
   if(texture!=null){mc.getTextureManager().destroyTexture(textureId);texture=null;}
+  textureWidth=textureHeight=0;shown=null;
  }
  void notifyUser(String s){
   notice=s;until=now()+2600;
@@ -288,31 +293,26 @@ public class Phone implements ClientModInitializer {
  }
  void capture(){
   if(capturing||now()<next||!cameraMode)return;
-  next=now()+125;
+  next=now()+150;
   capturing=true;
   int token=session;Sound call=audio;boolean front=selfie;String target=partner;
+  boolean sendVideo=call!=null&&!target.isBlank();
   ScreenshotRecorder.takeScreenshot(mc.getFramebuffer(),image->{
    try(image){
-    byte[] b=new byte[FRAME_BYTES];int k=0;
     int sw=image.getWidth(),sh=image.getHeight();
     if(sw<1||sh<1)throw new IllegalStateException("Framebuffer kosong");
-    int w=Math.min(sw,sh*16/9),h=Math.min(sh,sw*9/16);
-    for(int y=0;y<FRAME_HEIGHT;y++)for(int x=0;x<FRAME_WIDTH;x++){
-     int c=image.getColorArgb((sw-w)/2+x*w/FRAME_WIDTH,(sh-h)/2+y*h/FRAME_HEIGHT);
-     int r=(c>>16)&0xff,g=(c>>8)&0xff,bl=c&0xff;
-     int rgb=((r>>3)<<11)|((g>>2)<<5)|(bl>>3);
-     b[k++]=(byte)(rgb>>8);b[k++]=(byte)rgb;
-    }
-    int first=((b[0]&255)<<8)|(b[1]&255);boolean same=true;
-    for(int i=2;i<b.length;i+=2){if((((b[i]&255)<<8)|(b[i+1]&255))!=first){same=false;break;}}
+    byte[] photo=sampleImage(image,FRAME_WIDTH,FRAME_HEIGHT);
+    byte[] video=sendVideo?sampleImage(image,VIDEO_WIDTH,VIDEO_HEIGHT):null;
+    int first=((photo[0]&255)<<8)|(photo[1]&255);boolean same=true;
+    for(int i=2;i<photo.length;i+=2){if((((photo[i]&255)<<8)|(photo[i+1]&255))!=first){same=false;break;}}
     if(same&&first>=0xff00)throw new IllegalStateException("Framebuffer belum siap");
     mc.execute(()->{
      capturing=false;
      if(token!=session||!visible()||front!=selfie||!cameraMode)return;
-     if(call!=null&&call==audio&&!target.isBlank()&&encodingFrame.compareAndSet(false,true)){
+     if(sendVideo&&video!=null&&call==audio&&encodingFrame.compareAndSet(false,true)){
       frameEncoder.execute(()->{
        EncodedFrame encoded=null;
-       try{encoded=encodeFrame(b);}finally{encodingFrame.set(false);}
+       try{encoded=encodeFrame(video);}finally{encodingFrame.set(false);}
        if(encoded==null)return;
        EncodedFrame packet=encoded;
        mc.execute(()->{
@@ -323,20 +323,35 @@ public class Phone implements ClientModInitializer {
        });
       });
      }
-     if(app==3){preview=b;if(snap){snap=false;review=b;go(11);}}
+     if(app==3){preview=photo;if(snap){snap=false;review=photo;go(11);}}
     });
    }catch(Exception e){mc.execute(()->{capturing=false;notifyUser("Kamera gagal");});}
   });
  }
+ byte[] sampleImage(NativeImage image,int width,int height){
+  int sw=image.getWidth(),sh=image.getHeight();
+  int w=Math.min(sw,sh*16/9),h=Math.min(sh,sw*9/16);byte[] b=new byte[width*height*2];int k=0;
+  for(int y=0;y<height;y++)for(int x=0;x<width;x++){
+   int c=image.getColorArgb((sw-w)/2+x*w/width,(sh-h)/2+y*h/height);
+   int r=(c>>16)&0xff,g=(c>>8)&0xff,bl=c&0xff;
+   int rgb=((r>>3)<<11)|((g>>2)<<5)|(bl>>3);
+   b[k++]=(byte)(rgb>>8);b[k++]=(byte)rgb;
+  }
+  return b;
+ }
  void picture(DrawContext g,byte[] b,int y){
-  if(b==null||b.length!=28800){box(g,10,y,120,68,0xff202c40);return;}
-  if(texture==null){
-   texture=new NativeImageBackedTexture("CrPhone",160,90,false);
-   mc.getTextureManager().registerTexture(textureId,texture);
+  int width=b==null?-1:b.length==FRAME_BYTES?FRAME_WIDTH:b.length==VIDEO_DISPLAY_BYTES?VIDEO_DISPLAY_WIDTH:-1;
+  int height=width==FRAME_WIDTH?FRAME_HEIGHT:width==VIDEO_DISPLAY_WIDTH?VIDEO_DISPLAY_HEIGHT:-1;
+  if(width<0){box(g,10,y,120,68,0xff202c40);return;}
+  if(texture==null||textureWidth!=width||textureHeight!=height){
+   if(texture!=null)mc.getTextureManager().destroyTexture(textureId);
+   texture=new NativeImageBackedTexture("CrPhone",width,height,false);
+   textureWidth=width;textureHeight=height;
+   mc.getTextureManager().registerTexture(textureId,texture);shown=null;
   }
   if(b!=shown){
    var img=texture.getImage();int k=0;
-   for(int j=0;j<90;j++)for(int i=0;i<160;i++){
+   for(int j=0;j<height;j++)for(int i=0;i<width;i++){
     int c=(b[k++]&255)*256+(b[k++]&255);
     int red=(c>>11)&31,green=(c>>5)&63,blue=c&31;
     red=(red<<3)|(red>>2);green=(green<<2)|(green>>4);blue=(blue<<3)|(blue>>2);
@@ -344,7 +359,7 @@ public class Phone implements ClientModInitializer {
    }
    texture.upload();shown=b;
   }
-  g.drawTexture(RenderPipelines.GUI_TEXTURED,textureId,10,y,0,0,120,68,160,90,160,90);
+  g.drawTexture(RenderPipelines.GUI_TEXTURED,textureId,10,y,0,0,120,68,width,height,width,height);
  }
  List<String> names(){return directory.entrySet().stream().filter(e->e.getValue().endsWith("1")&&!blockedNames.contains(e.getKey())).map(Map.Entry::getKey).toList();}
  List<String> allNames(){return new ArrayList<>(directory.keySet());}
@@ -362,22 +377,22 @@ public class Phone implements ClientModInitializer {
  }
  static boolean jpegFrame(String aux){return aux!=null&&aux.startsWith("j:");}
  static EncodedFrame encodeFrame(byte[] rgb565){
-  if(rgb565==null||rgb565.length!=FRAME_BYTES)return new EncodedFrame(rgb565,false);
+  if(rgb565==null||rgb565.length!=VIDEO_RAW_BYTES)return null;
   try{
-   BufferedImage image=new BufferedImage(FRAME_WIDTH,FRAME_HEIGHT,BufferedImage.TYPE_INT_RGB);
+   BufferedImage image=new BufferedImage(VIDEO_WIDTH,VIDEO_HEIGHT,BufferedImage.TYPE_INT_RGB);
    int k=0;
-   for(int y=0;y<FRAME_HEIGHT;y++)for(int x=0;x<FRAME_WIDTH;x++){
+   for(int y=0;y<VIDEO_HEIGHT;y++)for(int x=0;x<VIDEO_WIDTH;x++){
     int c=((rgb565[k++]&255)<<8)|(rgb565[k++]&255);
     int red=(c>>11)&31,green=(c>>5)&63,blue=c&31;
     red=(red<<3)|(red>>2);green=(green<<2)|(green>>4);blue=(blue<<3)|(blue>>2);
     image.setRGB(x,y,(red<<16)|(green<<8)|blue);
    }
-   for(float quality:new float[]{.60f,.45f,.30f}){
+   for(float quality:new float[]{.55f,.40f,.28f,.20f,.12f}){
     byte[] compressed=jpeg(image,quality);
     if(compressed!=null&&compressed.length>0&&compressed.length<=MAX_MEDIA_BYTES)return new EncodedFrame(compressed,true);
    }
   }catch(Exception ignored){}
-  return new EncodedFrame(rgb565,false);
+  return null;
  }
  static byte[] jpeg(BufferedImage image,float quality){
   Iterator<ImageWriter> writers=ImageIO.getImageWritersByFormatName("jpg");
@@ -403,10 +418,10 @@ public class Phone implements ClientModInitializer {
   try(ByteArrayInputStream input=new ByteArrayInputStream(compressed)){
    BufferedImage image=ImageIO.read(input);
    if(image==null||image.getWidth()<1||image.getHeight()<1)return null;
-   byte[] rgb565=new byte[FRAME_BYTES];int k=0;
-   for(int y=0;y<FRAME_HEIGHT;y++)for(int x=0;x<FRAME_WIDTH;x++){
-    int sx=Math.min(image.getWidth()-1,x*image.getWidth()/FRAME_WIDTH);
-    int sy=Math.min(image.getHeight()-1,y*image.getHeight()/FRAME_HEIGHT);
+   byte[] rgb565=new byte[VIDEO_DISPLAY_BYTES];int k=0;
+   for(int y=0;y<VIDEO_DISPLAY_HEIGHT;y++)for(int x=0;x<VIDEO_DISPLAY_WIDTH;x++){
+    int sx=Math.min(image.getWidth()-1,x*image.getWidth()/VIDEO_DISPLAY_WIDTH);
+    int sy=Math.min(image.getHeight()-1,y*image.getHeight()/VIDEO_DISPLAY_HEIGHT);
     int c=image.getRGB(sx,sy);
     int red=(c>>16)&255,green=(c>>8)&255,blue=c&255;
     int packed=((red>>3)<<11)|((green>>2)<<5)|(blue>>3);
