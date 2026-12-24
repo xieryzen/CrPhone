@@ -9,9 +9,9 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.WorldSavePath;
 import static net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.*;
 public class CrPhone implements ModInitializer {
- static CrPhone INSTANCE;
+ static volatile CrPhone INSTANCE;
  static final Map<UUID,String> playerNames=new HashMap<>();
- Hub hub;
+ volatile Hub hub;
  static String name(ServerPlayerEntity p){return p.getGameProfile().name();}
  static synchronized Hub currentHub(){return INSTANCE==null?null:INSTANCE.hub;}
  static String playerName(UUID id){synchronized(playerNames){return playerNames.get(id);}}

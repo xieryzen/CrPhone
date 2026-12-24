@@ -59,7 +59,6 @@ public class Phone implements ClientModInitializer {
  final ExecutorService frameDecoder=mediaExecutor("CrPhone video decoder");
  final AtomicBoolean encodingFrame=new AtomicBoolean();
  final AtomicBoolean decodingFrame=new AtomicBoolean();
- final AtomicLong audioOutSequence=new AtomicLong();
  final AtomicLong videoOutSequence=new AtomicLong();
  final Media.Stream stream=new Media.Stream();
  long videoStatAt;int videoReceived,displayFps;
@@ -171,7 +170,7 @@ public class Phone implements ClientModInitializer {
   delete=KeyBindingHelper.registerKeyBinding(new KeyBinding("key.crphone.delete",261,category));
   ClientPlayNetworking.registerGlobalReceiver(Wire.ID,(w,c)->receive(w));
   ClientPlayConnectionEvents.JOIN.register((handler,sender,client)->client.execute(this::join));
-  ClientPlayConnectionEvents.DISCONNECT.register((handler,client)->reset());
+  ClientPlayConnectionEvents.DISCONNECT.register((handler,client)->{VoicechatStatus.connected=false;reset();});
   ClientTickEvents.END_CLIENT_TICK.register(c->{
    if(c.player==null)return;
    // Other screens temporarily hide the HUD; resume it when the screen closes.
@@ -266,20 +265,14 @@ public class Phone implements ClientModInitializer {
     if(status.equals("ring")){
      if(!walking){walking=true;opened=now();}
      if(audio!=null)audio.stop();audio=null;
-     if(!VoicechatStatus.connected){
-      audio=new Sound(s->mc.execute(()->notifyUser(s)));
-      audio.setVolume(speakerVolume);audio.startRing(660);
-     }
-     notifyUser(VoicechatStatus.connected?"Panggilan masuk • audio Simple Voice Chat":"Panggilan video dari "+partner);
+     audio=new Sound(s->mc.execute(()->notifyUser(s)));
+     audio.setVolume(speakerVolume);audio.startRing(660);
+     notifyUser("Panggilan video dari "+partner);
     }
     if(status.equals("wait"))notifyUser("Memanggil video "+partner+"...");
     if(status.equals("live")){
-     if(VoicechatStatus.connected){if(audio!=null)audio.stop();audio=null;}
-     else{
-      if(audio==null)audio=new Sound(s->mc.execute(()->notifyUser(s)));
-      audio.setVolume(speakerVolume);audio.stopRing();audio.resetPlayback();
-     }
-     audioOutSequence.set(0);videoOutSequence.set(0);remoteVideoSequence=-1;preview=null;callStarted=now();stream.reset();videoStatAt=callStarted;videoReceived=displayFps=0;
+     if(audio!=null)audio.stop();audio=null;
+     videoOutSequence.set(0);remoteVideoSequence=-1;preview=null;callStarted=now();stream.reset();videoStatAt=callStarted;videoReceived=displayFps=0;
      // The player may be in inventory or Simple Voice Chat settings. Do not hang up.
     }
    }
@@ -306,13 +299,7 @@ public class Phone implements ClientModInitializer {
     }
    }
    case "vstat"->{if("live".equals(status)&&partner.equalsIgnoreCase(w.peer())){int fps=parseInt(w.text(),-1);if(fps>=0&&fps<=60)stream.feedback(fps);}}
-   case "pcm"->{
-    if(audio!=null&&partner.equalsIgnoreCase(w.peer())){
-     long sequence=mediaSequence(w.aux());
-     if(w.aux().startsWith("u:"))audio.enqueueUlaw(w.data(),sequence);
-     else audio.enqueue(w.data(),sequence);
-    }
-   }
+   case "pcm"->{ /* Ignore legacy audio, including from an old server. */ }
    case "end"->{if(callActive()&&partner.equalsIgnoreCase(w.peer())){stop();go(0);notifyUser("Panggilan selesai");}}
   }
  }
@@ -324,7 +311,13 @@ public class Phone implements ClientModInitializer {
   if(!(mc.getNetworkHandler()!=null&&ClientPlayNetworking.canSend(Wire.ID))&&(relay==null||!relay.ready)){notifyUser("Server CrPhone belum terhubung");return;}
   partner=target;status="wait";dialPendingAt=now();go(7);send(new Wire("dial",target));
  }
- void stop(){dialPendingAt=0;restoreCamera();if(audio!=null)audio.stop();audio=null;partner=status="";remote=null;callStarted=0;audioOutSequence.set(0);videoOutSequence.set(0);remoteVideoSequence=-1;}
+ boolean voiceReady(){return transport.equals("server")&&VoicechatStatus.connected;}
+ String voiceMessage(){
+  if(!FabricLoader.getInstance().isModLoaded("voicechat"))return "Pasang Simple Voice Chat untuk suara";
+  if(!transport.equals("server"))return "Audio panggilan perlu CrPhone dan SVC di server";
+  return voiceReady()?"Mic mengikuti Simple Voice Chat (V / PTT)":"SVC belum terhubung; periksa UDP dan pengaturan V";
+ }
+ void stop(){dialPendingAt=0;restoreCamera();if(audio!=null)audio.stop();audio=null;partner=status="";remote=null;callStarted=0;videoOutSequence.set(0);remoteVideoSequence=-1;}
  void hang(){if(!status.isEmpty())send(new Wire("end",partner));stop();}
  void go(int page){app=page;idx=sel=0;draft="";if(page!=8)attachment=null;}
  String groupAt(int i){return new ArrayList<>(groups.keySet()).get(i);}
@@ -484,15 +477,7 @@ public class Phone implements ClientModInitializer {
    case 7->{
     if(status.equals("ring"))send(new Wire("accept",partner));
     else if(status.equals("wait"))notifyUser("Menunggu jawaban • Delete untuk batal");
-    else if(VoicechatStatus.connected)notifyUser("Mic mengikuti Simple Voice Chat");
-    else if(audio!=null){
-     Sound a=audio;a.toggle(b->{
-      if(audio!=a||!a.mic)return;
-      String target=partner;if(target.isBlank())return;
-      long sequence=audioOutSequence.incrementAndGet();
-      send(new Wire("pcm",target,"","u:"+sequence,Sound.encodeUlaw(b)));
-     });
-    }else notifyUser("Audio belum tersedia");
+    else notifyUser(voiceMessage());
    }
    case 8->{
     if(attachment!=null&&sel>0&&!isGroup(peer)){
@@ -526,7 +511,7 @@ public class Phone implements ClientModInitializer {
    case 14->{
     if(idx==0){accent=(accent+1)%colors.length;notifyUser("Warna diperbarui");}
     else if(idx==1){speakerVolume=speakerVolume>=100?20:speakerVolume+20;if(audio!=null)audio.setVolume(speakerVolume);notifyUser("Volume "+speakerVolume+"%");}
-    else if(idx==2)notifyUser("Mic dikontrol di menu Panggil");
+    else if(idx==2)notifyUser("Mic dikontrol lewat Simple Voice Chat (V)");
     else if(idx==3){stream.cycle();saveVideoMode();notifyUser("Video: "+stream.label());}
     else notifyUser(blockedNames.isEmpty()?"Tidak ada blokir":"Gunakan Kontak untuk melihat status blokir");
    }
@@ -583,7 +568,7 @@ public class Phone implements ClientModInitializer {
    if(code==265||code==264){scroll(code==265?-1:1);return true;}
    if(app==8||app==15||app==16){if(code==259&&!draft.isEmpty())draft=draft.substring(0,draft.offsetByCodePoints(draft.length(),-1));return true;}
    if(key.matchesKey(k)){mc.setScreen(null);return true;}
-   if(code==32&&(app==3||audio!=null)){walking=true;mc.setScreen(null);}
+   if(code==32&&(app==3||callActive())){walking=true;mc.setScreen(null);}
    return true;
   }
   public boolean charTyped(CharInput c){
@@ -707,8 +692,7 @@ public class Phone implements ClientModInitializer {
      var rs=Media.pixelSize(remote);if(rs!=null)center(g,rs.height()+"p / "+displayFps+" FPS",126,0xff75d7c4);center(g,callState,138,status.equals("ring")?0xffffb36b:0xff75d7c4);
      if(status.equals("ring"))button(g,"Terima video",151);
      else if(status.equals("wait"))button(g,"Menunggu jawaban",151);
-     else if(VoicechatStatus.connected)button(g,"Mic: Simple Voice Chat",151);
-     else if(audio!=null)button(g,audio.mic?"Matikan mic":"Aktifkan mic",151);
+     else button(g,voiceReady()?"Mic: SVC (V)":"Suara nonaktif",151);
      if(liveCall())center(g,"R • Ganti kamera",178,dim);center(g,"Delete • Akhiri panggilan",193,dim);center(g,"Z • Sembunyikan HP",207,dim);
     }
     case 8->{
@@ -745,7 +729,7 @@ public class Phone implements ClientModInitializer {
      button(g,ns.isEmpty()?"Tidak ada target":"Bagikan posisiku",198);
     }
     case 14->{
-     String[] settings={"Warna UI: "+new String[]{"Rose","Laguna","Iris","Ocean"}[accent],"Volume speaker: "+speakerVolume+"%","Mikrofon: menu Panggil","Video: "+stream.label(),"Blokir: "+blockedNames.size()+" pemain"};
+     String[] settings={"Warna UI: "+new String[]{"Rose","Laguna","Iris","Ocean"}[accent],"Volume dering: "+speakerVolume+"%","Mikrofon: Simple Voice Chat","Video: "+stream.label(),"Blokir: "+blockedNames.size()+" pemain"};
      for(int i=0;i<settings.length;i++){box(g,9,45+i*27,122,24,i==idx?colors[accent]:0xff303950);label(g,mc.textRenderer.trimToWidth(settings[i],112),14,52+i*27,white);}
      center(g,"Klik • Ubah   G • Volume",190,dim);center(g,"Profil: klik avatar setelah foto",207,dim);
     }
