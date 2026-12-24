@@ -13,6 +13,25 @@ public class MediaTest {
    assert Math.abs(2*c.x()+c.width()-d[0])<=1&&Math.abs(2*c.y()+c.height()-d[1])<=1;
   }
   assert Media.coverCrop(1920,1080,140,248).equals(new Media.Crop(655,0,610,1080));
+  var selfie=Media.cameraCrop(1920,1080,70,true);
+  var rear=Media.cameraCrop(1920,1080,70,false);
+  assert selfie.height()<rear.height()&&rear.height()<1080;
+  for(boolean front:new boolean[]{true,false}){
+   for(float f:new float[]{30,60,65,70,90,110}){
+    for(int[] d:new int[][]{{1920,1080},{2560,1080},{1024,768},{854,480}}){
+     var c=Media.cameraCrop(d[0],d[1],f,front);
+     assert c.width()>0&&c.height()>0&&c.x()>=0&&c.y()>=0;
+     assert c.x()+c.width()<=d[0]&&c.y()+c.height()<=d[1];
+     assert Math.abs(2*c.x()+c.width()-d[0])<=1&&Math.abs(2*c.y()+c.height()-d[1])<=1;
+     assert Math.abs(c.width()*9-c.height()*16)<=16;
+     double actual=Math.toDegrees(2*Math.atan(Math.tan(Math.toRadians(f/2.0))*c.height()/d[1]));
+     assert actual<=Math.min(f,front?30:65)+.2;
+     if(d[0]*9>=d[1]*16)assert Math.abs(actual-Math.min(f,front?30:65))<.2;
+    }
+   }
+  }
+  assert Media.cameraCrop(1920,1080,60,false).equals(new Media.Crop(0,0,1920,1080));
+  assert Media.cameraCrop(1920,1080,Float.NaN,true).equals(new Media.Crop(0,0,1920,1080));
   var image=new BufferedImage(1920,1080,BufferedImage.TYPE_INT_RGB);
   for(int y=0;y<1080;y++)for(int x=0;x<1920;x++)image.setRGB(x,y,((x/8)&255)<<16|((y/5)&255)<<8|((x+y)&255));
   byte[] photo=Media.photo(image);assert photo!=null;assert Media.size(photo,Media.PHOTO_LIMIT).equals(new Media.Size(1920,1080));

@@ -59,6 +59,19 @@ final class Media {
   return new Crop((sw-w)/2,(sh-h)/2,w,h);
  }
 
+ // Minecraft projection FOV is vertical. Crop the already rendered world without
+ // touching GameOptions or the renderer projection. A narrower source cannot be widened.
+ static final float FRONT_FOV=30f,REAR_FOV=65f;
+ static Crop cameraCrop(int sw,int sh,float sourceFov,boolean front){
+  Crop bounds=coverCrop(sw,sh,16,9);
+  if(!Float.isFinite(sourceFov)||sourceFov<=0||sourceFov>=179) return bounds;
+  double target=front?FRONT_FOV:REAR_FOV;
+  double ratio=Math.min(1.0,Math.tan(Math.toRadians(target/2))/Math.tan(Math.toRadians(sourceFov/2)));
+  int h=Math.max(1,Math.min(bounds.height(),(int)Math.round(sh*ratio)));
+  int w=Math.max(1,Math.min(bounds.width(),(int)Math.round(h*16.0/9)));
+  return new Crop((sw-w)/2,(sh-h)/2,w,h);
+ }
+
  static boolean legacy(byte[] b){return b!=null&&b.length==LEGACY&&!isJpeg(b);}
  static boolean isJpeg(byte[] b){return b!=null&&b.length>=4&&(b[0]&255)==255&&(b[1]&255)==216&&(b[b.length-2]&255)==255&&(b[b.length-1]&255)==217;}
  static Size size(byte[] b,int limit){

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0-beta.14 — Compact Camera Controls
+- Ringkas hint kamera dan panggilan serta kecilkan teks bantuan.
+- Framing kamera HP: target FOV vertikal depan 30°, belakang 65° melalui crop digital dari FOV world yang teramati.
+- FOV gameplay tidak diubah; FOV sumber yang lebih sempit tidak bisa diperlebar tanpa render tambahan.
+- Preview, foto dan video memakai crop yang sama; audio SVC dan protokol jaringan tidak diubah.
+
 ## 1.1.0-beta.13 — Fullscreen Video Call
 - Video lawan memenuhi layar HP saat tersambung, dengan crop tengah yang mempertahankan rasio aspek.
 - Preview diri, timer, kualitas video, indikator mic SVC dan kontrol tetap terlihat.
