@@ -13,6 +13,11 @@ public class MediaTest {
    assert Math.abs(2*c.x()+c.width()-d[0])<=1&&Math.abs(2*c.y()+c.height()-d[1])<=1;
   }
   assert Media.coverCrop(1920,1080,140,248).equals(new Media.Crop(655,0,610,1080));
+  assert Media.coverCrop(640,360,140,248).equals(new Media.Crop(218,0,203,360));
+  var livePreview=Media.coverCrop(320,180,140,248);
+  assert livePreview.height()==180&&livePreview.width()==102;
+  assert Math.abs(2*livePreview.x()+livePreview.width()-320)<=1;
+
   var selfie=Media.cameraCrop(1920,1080,70,true);
   var rear=Media.cameraCrop(1920,1080,70,false);
   assert selfie.height()<rear.height()&&rear.height()<1080;

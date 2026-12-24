@@ -9,6 +9,16 @@ public class FeatureTest {
  static boolean has(List<Message> list,String op){return list.stream().anyMatch(m->m.op().equals(op));}
  static void clear(Hub hub){hub.cooldown.clear();}
  public static void main(String[] args)throws Exception{
+  Notifications alerts=new Notifications();
+  assert alerts.current(0)==null;
+  alerts.offer("Pesan baru","Alice",100);
+  alerts.offer("Foto baru","Bob",200);
+  assert alerts.current(101).sender().equals("Alice");
+  assert alerts.current(5100).sender().equals("Bob");
+  assert alerts.current(5200)==null;
+  for(int i=0;i<6;i++)alerts.offer("Pesan baru","P"+i,6000);
+  assert alerts.current(6001).sender().equals("P1");
+  alerts.clear();assert alerts.current(6002)==null;
   Path path=Files.createTempDirectory("crphone-features").resolve("data.bin");
   Hub hub=new Hub(path);var alice=new ArrayList<Message>();var bob=new ArrayList<Message>();var cara=new ArrayList<Message>();
   assert hub.join("Alice",alice::add);assert hub.join("Bob",bob::add);assert hub.join("Cara",cara::add);
