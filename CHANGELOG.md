@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0-beta.13 — Fullscreen Video Call
+- Video lawan memenuhi layar HP saat tersambung, dengan crop tengah yang mempertahankan rasio aspek.
+- Preview diri, timer, kualitas video, indikator mic SVC dan kontrol tetap terlihat.
+- Layar panggilan masuk/keluar dan kontrol yang sudah ada tetap berlaku.
+- Tambah pengujian crop resolusi landscape/portrait; tidak mengubah pipeline audio SVC atau jaringan.
+
 ## 1.1.0-beta.12 — 24 Desember 2026
 - Audio percakapan hanya lewat Simple Voice Chat; fallback PCM dan mikrofon CrPhone dihapus.
 - Entrypoint Fabric SVC, routing privat dua arah, dan status koneksi diperbaiki.
