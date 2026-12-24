@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0-beta.15 — Fullscreen Camera & Notifications
+- Banner HUD bagian atas untuk pesan, foto, dan panggilan masuk, dengan nama kontak/grup/penelepon. Tetap berjalan tanpa membuka HP.
+- Prioritas panggilan masuk, pesan dibatasi dan kedaluwarsa otomatis; sinkronisasi riwayat tidak memunculkan banner.
+- Preview Kamera depan/belakang mengisi seluruh layar HP, dengan crop tengah tanpa distorsi.
+- Tombol foto, balik kamera, galeri dan notifikasi menjadi overlay yang ringkas.
+- Hasil foto tetap landscape 16:9; alur galeri, FOV kamera dan video call fullscreen tidak berubah.
+
 ## 1.1.0-beta.14 — Compact Camera Controls
 - Ringkas hint kamera dan panggilan serta kecilkan teks bantuan.
 - Framing kamera HP: target FOV vertikal depan 30°, belakang 65° melalui crop digital dari FOV world yang teramati.

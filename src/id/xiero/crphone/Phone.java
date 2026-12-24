@@ -67,6 +67,7 @@ public class Phone implements ClientModInitializer {
  final AtomicBoolean decodingFrame=new AtomicBoolean();
  final AtomicLong videoOutSequence=new AtomicLong();
  final Media.Stream stream=new Media.Stream();
+ final Notifications notifications=new Notifications();
  long videoStatAt;int videoReceived,displayFps;
  Path videoConfig;
  void loadVideoMode(){
@@ -193,15 +194,30 @@ public class Phone implements ClientModInitializer {
   });
    WorldRenderEvents.END_MAIN.register(context->{if(cameraWanted()&&mc.world!=null)capture();});
   HudElementRegistry.addLast(Identifier.of("crphone","hud"),(g,t)->{
-   if(controls()&&mc.world!=null)draw(g,g.getScaledWindowWidth(),g.getScaledWindowHeight());
+   if(mc.world==null||mc.player==null)return;
+   if(controls())draw(g,g.getScaledWindowWidth(),g.getScaledWindowHeight());
+   drawNotification(g,g.getScaledWindowWidth());
   });
  }
  void reset(){
-  session++;hydrating=false;if(relay!=null)relay.close();relay=null;transport="";directory.clear();restoreCamera();stop();walking=false;gallery=null;feed.clear();photos.clear();inbox.clear();peer=draft=notice="";attachment=preview=shown=review=null;capturing=snap=false;go(0);
+  notifications.clear();session++;hydrating=false;if(relay!=null)relay.close();relay=null;transport="";directory.clear();restoreCamera();stop();walking=false;gallery=null;feed.clear();photos.clear();inbox.clear();peer=draft=notice="";attachment=preview=shown=review=null;capturing=snap=false;go(0);
   if(texture!=null){mc.getTextureManager().destroyTexture(textureId);texture=null;}
   if(selfTexture!=null){mc.getTextureManager().destroyTexture(selfTextureId);selfTexture=null;}
   textureWidth=textureHeight=selfTextureWidth=selfTextureHeight=0;
   shown=selfShown=null;
+ }
+ void drawNotification(DrawContext g,int width){
+  boolean ringing="ring".equals(status);
+  Notifications.Banner b=ringing?new Notifications.Banner("Panggilan video masuk",partner,0):notifications.current(now());
+  if(b==null||width<64)return;
+  String hint=ringing?(controls()?"Terima / tolak di HP":(key==null?"Z":key.getBoundKeyLocalizedText().getString())+" • Buka HP"):"";
+  int w=Math.min(width-12,Math.max(126,Math.max(mc.textRenderer.getWidth(b.title()),Math.max(mc.textRenderer.getWidth(b.sender()),mc.textRenderer.getWidth(hint)))+24));
+  int x=(width-w)/2,y=controls()?17:7,h=ringing?42:31;
+  g.fill(x,y,x+w,y+h,0xef111827);
+  g.fill(x,y,x+w,y+2,ringing?0xff55df99:0xff70a8ff);
+  g.drawCenteredTextWithShadow(mc.textRenderer,Text.literal(mc.textRenderer.trimToWidth(b.title(),w-12)),width/2,y+6,0xffd7e6ff);
+  g.drawCenteredTextWithShadow(mc.textRenderer,Text.literal(mc.textRenderer.trimToWidth(b.sender(),w-12)),width/2,y+18,0xffffffff);
+  if(ringing)g.drawCenteredTextWithShadow(mc.textRenderer,Text.literal(mc.textRenderer.trimToWidth(hint,w-12)),width/2,y+30,0xffa7e9c5);
  }
  void notifyUser(String s){
   notice=s;until=now()+2600;
@@ -260,7 +276,10 @@ public class Phone implements ClientModInitializer {
    case "blocked"->callError("Kontak tidak tersedia atau diblokir");
    case "photo","text","sent"->{
     inbox.removeIf(p->p.aux().equals(w.aux()));add(inbox,w,64);
-    if(!hydrating){if(!w.op().equals("sent"))notifyUser("Pesan "+w.peer());else notifyUser("Terkirim");}
+    if(!hydrating){
+     if(!w.op().equals("sent"))notifications.offer(w.op().equals("photo")?"Foto baru":"Pesan baru",w.peer(),now());
+     else notifyUser("Terkirim");
+    }
    }
    case "offline"->callError("Tidak tersedia");
    case "busy"->callError("Sedang sibuk");
@@ -273,7 +292,7 @@ public class Phone implements ClientModInitializer {
      if(audio!=null)audio.stop();audio=null;
      audio=new Sound(s->mc.execute(()->notifyUser(s)));
      audio.setVolume(speakerVolume);audio.startRing(660);
-     notifyUser("Panggilan video dari "+partner);
+     // Incoming call is shown by the independent HUD until ring state ends.
     }
     if(status.equals("wait"))notifyUser("Memanggil video "+partner+"...");
     if(status.equals("live")){
@@ -641,6 +660,15 @@ public class Phone implements ClientModInitializer {
   box(g,-7,50,3,33,0xff454b59);box(g,144,73,3,22,0xff454b59);
   g.fillGradient(0,0,140,248,0xff0e1423,0xff202b42);
   boolean fullCall=app==7&&liveCall();
+  boolean fullCamera=app==3;
+  if(fullCamera){
+   // The camera app fills the phone display, just like the active video call.
+   // Keep the source aspect ratio and center-crop only the on-screen preview.
+   picture(g,preview,0,0,140,248,true,true);
+   if(preview==null)center(g,"Menyiapkan kamera...",119,white);
+   g.fillGradient(0,0,140,72,0xdd080d17,0x00080d17);
+   g.fillGradient(0,151,140,248,0x00080d17,0xee080d17);
+  }
   if(fullCall){
    picture(g,remote,0,0,140,248,false,true);
    if(remote==null)center(g,"Menunggu kamera...",119,white);
@@ -675,7 +703,12 @@ public class Phone implements ClientModInitializer {
      if(app==1)button(g,"G • Riwayat",206);else if(app==10){center(g,"Klik • Tambah/hapus",195,dim);center(g,"G • Pesan kontak",208,dim);}else center(g,"Bagikan POV game",207,dim);
     }
     case 11->{picture(g,review,42);String[] options={"Simpan galeri","Posting foto","Kirim ke kontak","Ambil ulang","Jadikan avatar"};for(int i=0;i<5;i++){box(g,10,112+24*i,120,20,i==idx?colors[accent]:0xff303950);center(g,options[i],118+24*i,white);}}
-    case 3->{picture(g,preview,64);smallHint(g,(selfie?"Depan":"Belakang")+" • "+flipHint(),151,white);button(g,"Ambil foto",172);center(g,"G • Galeri",208,dim);}
+    case 3->{
+     smallHint(g,(selfie?"Depan":"Belakang")+" • "+flipHint(),43,white);
+     box(g,26,193,88,21,0xdc101622);
+     center(g,"Ambil foto",200,white);
+     smallHint(g,(extra==null?"G":extra.getBoundKeyLocalizedText().getString())+" • Galeri",224,white);
+    }
     case 4->{if(n>0){picture(g,photos.get(idx),60);center(g,photoDate(idx),132,dim);button(g,"Buat postingan",156);center(g,"G • Kirim pribadi",193,dim);}else center(g,"Galeri kosong",102,dim);}
     case 5,9->{
      var entries=app==5?feed:inbox;
@@ -776,7 +809,7 @@ public class Phone implements ClientModInitializer {
     }
    }
   }
-  if(now()<until){int noticeY=fullCall?140:218;box(g,5,noticeY,130,20,0xff111421);center(g,mc.textRenderer.trimToWidth(notice,122),noticeY+6,white);}
+  if(now()<until){int noticeY=fullCall?140:fullCamera?165:218;box(g,5,noticeY,130,20,0xff111421);center(g,mc.textRenderer.trimToWidth(notice,122),noticeY+6,white);}
   box(g,48,241,44,5,0xff8491a5);m.popMatrix();
   String hint=app==8?"Enter • Kirim   Tab • Kontak   Esc • Kembali":"Z • Tutup    Scroll • Pilih    Klik kiri • Buka    Klik kanan • Kembali";
   if(app==3||app==7){
