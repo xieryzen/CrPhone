@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - 'arena/**'
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -12,7 +13,11 @@ permissions:
 
 jobs:
   tests:
-    name: Java regression tests
+    name: Java regression tests (SVC API ${{ matrix.svc_api }})
+    strategy:
+      fail-fast: false
+      matrix:
+        svc_api: ['2.6.0', '2.6.13', '2.6.19', '2.6.20', '2.6.24', '2.6.25', '2.6.27']
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -28,13 +33,14 @@ jobs:
       - name: Run regression tests
         id: tests
         continue-on-error: true
-        run: bash gradlew testCalls testUpdates testHub testFeatures testAudio testMedia --stacktrace --info 2>&1 | tee regression.log
+        shell: bash
+        run: bash gradlew -PsvcApiVersion=${{ matrix.svc_api }} testCalls testUpdates testHub testFeatures testAudio testMedia testVoicechatBridge --stacktrace --info 2>&1 | tee regression.log
 
       - name: Upload regression log when tests fail
         if: steps.tests.outcome != 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: regression-log-${{ github.run_id }}
+          name: regression-log-${{ github.run_id }}-${{ matrix.svc_api }}
           path: regression.log
 
       - name: Stop after a failed test

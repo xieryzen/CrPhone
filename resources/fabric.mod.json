@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "crphone",
-  "version": "1.1.0-beta.11",
+  "version": "1.1.0-beta.12",
   "name": "CrPhone",
   "authors": [
     "Xiero"
@@ -14,6 +14,9 @@
     ],
     "client": [
       "id.xiero.crphone.Phone"
+    ],
+    "voicechat": [
+      "id.xiero.crphone.VoicechatBridge"
     ]
   },
   "depends": {
@@ -23,7 +26,7 @@
     "java": ">=21"
   },
   "suggests": {
-    "voicechat": ">=2.5.0"
+    "voicechat": ">=2.6.0"
   },
   "mixins": [
     "crphone.mixins.json"

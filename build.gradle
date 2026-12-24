@@ -13,7 +13,8 @@ repositories {
  maven { url='https://maven.maxhenkel.de/repository/public' }
 }
 dependencies {
- compileOnly 'de.maxhenkel.voicechat:voicechat-api:2.6.27'
+ compileOnly "de.maxhenkel.voicechat:voicechat-api:${providers.gradleProperty('svcApiVersion').getOrElse('2.6.0')}"
+ testImplementation "de.maxhenkel.voicechat:voicechat-api:${providers.gradleProperty('svcApiVersion').getOrElse('2.6.0')}"
  minecraft 'com.mojang:minecraft:1.21.11'
  mappings 'net.fabricmc:yarn:1.21.11+build.6:v2'
  modImplementation 'net.fabricmc:fabric-loader:0.18.4'
@@ -73,3 +74,14 @@ tasks.register('testMedia', JavaExec) {
  enableAssertions=true
 }
 check.dependsOn testMedia
+
+tasks.register('testVoicechatBridge', JavaExec) {
+ dependsOn testClasses
+ classpath=sourceSets.test.runtimeClasspath
+ mainClass='id.xiero.crphone.VoicechatBridgeTest'
+ enableAssertions=true
+}
+check.dependsOn testVoicechatBridge
+
+// Regression tests use explicit JavaExec tasks, not JUnit discovery.
+tasks.named('test') { failOnNoDiscoveredTests = false }

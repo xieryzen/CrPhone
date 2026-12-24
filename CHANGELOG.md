@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0-beta.12 — 24 Desember 2026
+- Audio percakapan hanya lewat Simple Voice Chat; fallback PCM dan mikrofon CrPhone dihapus.
+- Entrypoint Fabric SVC, routing privat dua arah, dan status koneksi diperbaiki.
+- Bridge kompatibel dengan API 2.6.0–2.6.27; simulasi memakai API tertanam pada 23 rilis SVC Fabric 1.21.11 (2.6.6–2.6.28).
+- Uji audio langsung dua pemain masih diperlukan.
+
 ## 1.1.0-beta.11 — 20 Desember 2026
 - Menahan layar panggilan saat menunggu jawaban; klik kedua tidak membatalkan panggilan.
 - Kamera POV baru aktif setelah panggilan diterima; menyembunyikan HP atau membuka menu lain tidak mengakhiri panggilan. Video dijeda saat HUD tersembunyi.

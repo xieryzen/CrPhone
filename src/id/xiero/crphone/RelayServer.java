@@ -37,7 +37,7 @@ public final class RelayServer {
    if(!magic.equals("CRPHONE2")||!Hub.validName(name)||!token.matches("[0-9a-fA-F]{64}"))return;
    user=Hub.id(name);String expected=accounts(file).getProperty(user,"");
    if(expected.isBlank()||!MessageDigest.isEqual(expected.getBytes(StandardCharsets.US_ASCII),digest(token).getBytes(StandardCharsets.US_ASCII))){out.writeBoolean(false);out.flush();return;}
-   joined=hub.join(user,m->{if(!queue.offer(m)&&!Set.of("frame","pcm").contains(m.op()))try{s.close();}catch(IOException ignored){}});
+   joined=hub.join(user,m->{if(!queue.offer(m)&&!Set.of("frame").contains(m.op()))try{s.close();}catch(IOException ignored){}});
    out.writeBoolean(joined);out.flush();if(!joined)return;
    s.setSoTimeout(0);
    Thread.ofVirtual().start(()->{try{while(!s.isClosed()){var m=queue.poll(1,TimeUnit.SECONDS);if(m!=null){m.write(out);out.flush();}}}catch(Exception e){try{s.close();}catch(IOException ignored){}}});
