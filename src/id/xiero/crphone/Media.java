@@ -49,6 +49,16 @@ final class Media {
   byte[] b=jpeg(scale(image,w,h),.50f);return b!=null&&b.length<=budget?b:null;
  }
  record Size(int width,int height){}
+ // Aspect-ratio preserving, centered source crop for edge-to-edge video displays.
+ record Crop(int x,int y,int width,int height){}
+ static Crop coverCrop(int sw,int sh,int dw,int dh){
+  if(sw<=0||sh<=0||dw<=0||dh<=0)throw new IllegalArgumentException("Invalid crop dimensions");
+  int w=sw,h=sh;
+  if((long)sw*dh>(long)sh*dw)w=Math.max(1,(int)Math.round((double)sh*dw/dh));
+  else if((long)sw*dh<(long)sh*dw)h=Math.max(1,(int)Math.round((double)sw*dh/dw));
+  return new Crop((sw-w)/2,(sh-h)/2,w,h);
+ }
+
  static boolean legacy(byte[] b){return b!=null&&b.length==LEGACY&&!isJpeg(b);}
  static boolean isJpeg(byte[] b){return b!=null&&b.length>=4&&(b[0]&255)==255&&(b[1]&255)==216&&(b[b.length-2]&255)==255&&(b[b.length-1]&255)==217;}
  static Size size(byte[] b,int limit){

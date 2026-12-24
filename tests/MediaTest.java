@@ -4,6 +4,15 @@ import java.nio.file.Files;
 import java.util.*;
 public class MediaTest {
  public static void main(String[] args)throws Exception{
+  for(int[] d:new int[][]{{1920,1080,140,248},{1280,720,140,248},{854,480,140,248},{160,90,140,248},{1080,1920,140,248},{140,248,140,248},{140,248,1920,1080}}){
+   var c=Media.coverCrop(d[0],d[1],d[2],d[3]);
+   assert c.x()>=0&&c.y()>=0&&c.width()>0&&c.height()>0;
+   assert c.x()+c.width()<=d[0]&&c.y()+c.height()<=d[1];
+   assert c.width()==d[0]||c.height()==d[1];
+   assert Math.abs((long)c.width()*d[3]-(long)c.height()*d[2])<=Math.max(d[2],d[3]);
+   assert Math.abs(2*c.x()+c.width()-d[0])<=1&&Math.abs(2*c.y()+c.height()-d[1])<=1;
+  }
+  assert Media.coverCrop(1920,1080,140,248).equals(new Media.Crop(655,0,610,1080));
   var image=new BufferedImage(1920,1080,BufferedImage.TYPE_INT_RGB);
   for(int y=0;y<1080;y++)for(int x=0;x<1920;x++)image.setRGB(x,y,((x/8)&255)<<16|((y/5)&255)<<8|((x+y)&255));
   byte[] photo=Media.photo(image);assert photo!=null;assert Media.size(photo,Media.PHOTO_LIMIT).equals(new Media.Size(1920,1080));
