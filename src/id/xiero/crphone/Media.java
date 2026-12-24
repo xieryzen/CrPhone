@@ -10,21 +10,28 @@ import javax.imageio.stream.*;
 final class Media {
  static final int WIDTH=1920,HEIGHT=1080,PHOTO_LIMIT=2*1024*1024,WIRE_LIMIT=131072,VIDEO_BUDGET=98304;
  static final int LEGACY=28800;
- // Motion JPEG remains compatible with the existing wire format. 48 KiB x 60 ~= 24 Mbit/s max.
- static final int STREAM_BUDGET=49152;
+ // Keep the existing bounded Motion JPEG wire format; targets are not guarantees.
+ static final int STREAM_BUDGET=VIDEO_BUDGET;
  enum Profile {
-  PERFORMANCE("480p/30",854,30), BALANCED("720p/30",1280,30),
-  HIGH("720p/60",1280,60), ULTRA("1080p/60",1920,60);
-  final String label; final int width,fps;
-  Profile(String label,int width,int fps){this.label=label;this.width=width;this.fps=fps;}
+  // First four ordinals preserve beta.15 saved mode IDs.
+  PERFORMANCE("480p/30",854,30,36*1024), BALANCED("720p/30",1280,30,64*1024),
+  HIGH("720p/60",1280,60,48*1024), ULTRA("1080p/60",1920,60,96*1024),
+  LOW15("360p/15",640,15,24*1024), LOW30("360p/30",640,30,24*1024),
+  SD15("480p/15",854,15,36*1024), FULLHD30("1080p/30",1920,30,96*1024);
+  final String label; final int width,fps,budget;
+  Profile(String label,int width,int fps,int budget){this.label=label;this.width=width;this.fps=fps;this.budget=budget;}
  }
+ static final Profile[] AUTO={Profile.LOW15,Profile.LOW30,Profile.PERFORMANCE,Profile.BALANCED,Profile.HIGH,Profile.ULTRA};
+ static final int[] MENU={0,5,6,7,1,2,3,8,4};
+ static String modeLabel(int mode){return mode==0?"Auto":Profile.values()[mode-1].label;}
  static final class Stream {
-  int mode=0,tier=1,bad=0,good=0; // 0 = Auto
+  int mode=0,tier=3,bad=0,good=0;
   long next=0;
-  Profile profile(){return Profile.values()[mode==0?tier:mode-1];}
+  Profile profile(){return mode==0?AUTO[tier]:Profile.values()[mode-1];}
   String label(){return mode==0?"Auto ("+profile().label+")":profile().label;}
-  void reset(){tier=1;bad=good=0;next=0;}
-  void cycle(){mode=(mode+1)%5;reset();}
+  void reset(){tier=3;bad=good=0;next=0;}
+  void choose(int value){mode=Math.clamp(value,0,Profile.values().length);reset();}
+  void cycle(){for(int i=0;i<MENU.length;i++)if(MENU[i]==mode){choose(MENU[(i+1)%MENU.length]);return;}}
   boolean due(long ns){
    long interval=1_000_000_000L/profile().fps;
    if(ns+500_000L<next)return false;
@@ -35,19 +42,29 @@ final class Media {
    if(mode!=0)return;
    int target=profile().fps;
    if(fps<target*0.75){good=0;if(++bad>=2){tier=Math.max(0,tier-1);bad=0;}}
-   else if(fps>=target*0.90){bad=0;if(++good>=4){tier=Math.min(3,tier+1);good=0;}}
+   else if(fps>=target*0.90){bad=0;if(++good>=5){tier=Math.min(AUTO.length-1,tier+1);good=0;}}
    else {bad=good=0;}
   }
  }
- static byte[] stream(BufferedImage image,int budget){
-  // Single fast attempt for normal frames, at most three attempts per resolution.
-  for(float q:new float[]{.73f,.55f,.38f}){
-   byte[] b=jpeg(image,q);if(b!=null&&b.length<=budget)return b;
+ /** Reuse the quality estimate across frames; reduce repeated full-size encodes. */
+ static final class Encoder {
+  private float quality=.73f;
+  private int lastWidth=0,lastBudget=0;
+  byte[] encode(BufferedImage image,int budget){
+   if(lastWidth!=image.getWidth()||lastBudget!=budget){quality=.73f;lastWidth=image.getWidth();lastBudget=budget;}
+   byte[] b=jpeg(image,quality);
+   if(b!=null&&b.length<=budget){if(b.length<budget*.65)quality=Math.min(.85f,quality+.04f);return b;}
+   if(b!=null)quality=Math.max(.30f,quality*Math.min(.85f,budget/(float)b.length));
+   else quality=.40f;
+   b=jpeg(image,quality);
+   if(b!=null&&b.length<=budget)return b;
+   int w=Math.max(320,Math.min(854,image.getWidth()*2/3));
+   if(w>=image.getWidth())return null;
+   b=jpeg(scale(image,w,Math.max(1,Math.round(image.getHeight()*w/(float)image.getWidth()))),.50f);
+   return b!=null&&b.length<=budget?b:null;
   }
-  int w=Math.min(854,image.getWidth()),h=Math.max(1,Math.round(image.getHeight()*w/(float)image.getWidth()));
-  if(w==image.getWidth())return null;
-  byte[] b=jpeg(scale(image,w,h),.50f);return b!=null&&b.length<=budget?b:null;
  }
+ static byte[] stream(BufferedImage image,int budget){return new Encoder().encode(image,budget);}
  record Size(int width,int height){}
  // Aspect-ratio preserving, centered source crop for edge-to-edge video displays.
  record Crop(int x,int y,int width,int height){}
@@ -86,10 +103,13 @@ final class Media {
  }
  static boolean validPhoto(byte[] b,int limit){return legacy(b)||size(b,limit)!=null;}
  static BufferedImage decode(byte[] b,int limit){
-  if(size(b,limit)==null)return null;
+  if(!isJpeg(b)||b.length>limit)return null;
   try(var in=new MemoryCacheImageInputStream(new ByteArrayInputStream(b))){
-   var reader=ImageIO.getImageReadersByFormatName("JPEG").next();
-   try{reader.setInput(in,true,true);return reader.read(0);}finally{reader.dispose();}
+   var readers=ImageIO.getImageReadersByFormatName("JPEG");if(!readers.hasNext())return null;
+   var reader=readers.next();
+   try{reader.setInput(in,true,true);int w=reader.getWidth(0),h=reader.getHeight(0);
+    return w>0&&h>0&&w<=WIDTH&&h<=HEIGHT?reader.read(0):null;
+   }finally{reader.dispose();}
   }catch(Exception e){return null;}
  }
  static BufferedImage scale(BufferedImage src,int w,int h){

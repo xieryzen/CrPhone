@@ -67,22 +67,28 @@ public class Phone implements ClientModInitializer {
  final AtomicBoolean decodingFrame=new AtomicBoolean();
  final AtomicLong videoOutSequence=new AtomicLong();
  final Media.Stream stream=new Media.Stream();
+ final Media.Encoder videoEncoder=new Media.Encoder();
  final Notifications notifications=new Notifications();
- long videoStatAt;int videoReceived,displayFps;
+ long videoStatAt,videoRxBytes;int videoReceived,displayFps,displayKbps;
  Path videoConfig;
  void loadVideoMode(){
   try{videoConfig=FabricLoader.getInstance().getConfigDir().resolve("crphone/video-mode.txt");
-   if(java.nio.file.Files.exists(videoConfig))stream.mode=Math.clamp(Integer.parseInt(java.nio.file.Files.readString(videoConfig).strip()),0,4);
+   if(java.nio.file.Files.exists(videoConfig))stream.choose(Integer.parseInt(java.nio.file.Files.readString(videoConfig).strip()));
   }catch(Exception ignored){}
  }
  void saveVideoMode(){
   try{if(videoConfig!=null){java.nio.file.Files.createDirectories(videoConfig.getParent());java.nio.file.Files.writeString(videoConfig,Integer.toString(stream.mode));}}
   catch(Exception e){notifyUser("Mode video gagal disimpan");}
  }
+ String serverPing(){
+  if(mc.player==null||mc.getNetworkHandler()==null)return "Ping —";
+  var entry=mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid());
+  return entry==null?"Ping —":"Ping "+Math.max(0,entry.getLatency())+" ms";
+ }
  void videoStats(){
   if(!"live".equals(status))return;
   long t=now(),elapsed=t-videoStatAt;if(elapsed<1000)return;
-  displayFps=(int)Math.min(60,Math.round(videoReceived*1000.0/elapsed));videoReceived=0;videoStatAt=t;
+  displayFps=(int)Math.min(60,Math.round(videoReceived*1000.0/elapsed));displayKbps=(int)Math.min(Integer.MAX_VALUE,Math.round(videoRxBytes*8.0/elapsed));videoReceived=0;videoRxBytes=0;videoStatAt=t;
   send(new Wire("vstat",partner,Integer.toString(displayFps)));
  }
 
@@ -297,12 +303,13 @@ public class Phone implements ClientModInitializer {
     if(status.equals("wait"))notifyUser("Memanggil video "+partner+"...");
     if(status.equals("live")){
      if(audio!=null)audio.stop();audio=null;
-     videoOutSequence.set(0);remoteVideoSequence=-1;preview=null;callStarted=now();stream.reset();videoStatAt=callStarted;videoReceived=displayFps=0;
+     videoOutSequence.set(0);remoteVideoSequence=-1;preview=null;callStarted=now();stream.reset();videoStatAt=callStarted;videoReceived=displayFps=displayKbps=0;videoRxBytes=0;
      // The player may be in inventory or Simple Voice Chat settings. Do not hang up.
     }
    }
    case "frame"->{
     if(callActive()&&partner.equalsIgnoreCase(w.peer())){
+     videoRxBytes+=w.data().length;
      long sequence=mediaSequence(w.aux());
      if((sequence<0||sequence>remoteVideoSequence)&&!jpegFrame(w.aux())){
       remote=w.data();videoReceived++;
@@ -360,7 +367,7 @@ public class Phone implements ClientModInitializer {
   if(capturing||!cameraMode||encodingFrame.get())return;
   if(live){if(!stream.due(System.nanoTime())||now()<next)return;}
   else {if(!take&&now()<next)return;next=now()+100;}
-  int videoWidth=stream.profile().width;
+  int videoWidth=stream.profile().width,videoBudget=stream.profile().budget;
   capturing=true;encodingFrame.set(true);
   int token=session;long started=callStarted;boolean front=selfie;float sourceFov=renderedFov;String target=partner;
   try { ScreenshotRecorder.takeScreenshot(mc.getFramebuffer(),image->frameEncoder.execute(()->{
@@ -374,7 +381,7 @@ public class Phone implements ClientModInitializer {
      var full=sampleImage(image,selected,Math.max(1,selected*9/16),sourceFov,front);
      small=Media.pixels(Media.scale(full,Math.min(320,selected),Math.min(180,full.getHeight())));
      if(take)photo=Media.photo(full);
-     if(live)video=Media.stream(full,Media.STREAM_BUDGET);
+     if(live)video=videoEncoder.encode(full,videoBudget);
     }else small=Media.pixels(sampleImage(image,Math.min(640,w),Math.min(360,h),sourceFov,front));
    }catch(Exception ignored){}
    if(small!=null&&small.length>7){boolean white=true;for(int i=4;i<small.length;i++)if((small[i]&255)<250){white=false;break;}if(white){small=null;photo=null;video=null;}}
@@ -393,10 +400,12 @@ public class Phone implements ClientModInitializer {
  }
  BufferedImage sampleImage(NativeImage image,int width,int height,float sourceFov,boolean front){
   var crop=Media.cameraCrop(image.getWidth(),image.getHeight(),sourceFov,front);
-  int[] rgb=new int[width*height];
-  for(int y=0;y<height;y++)for(int x=0;x<width;x++)
-   rgb[y*width+x]=image.getColorArgb(crop.x()+x*crop.width()/width,crop.y()+y*crop.height()/height)&0xffffff;
-  var result=new BufferedImage(width,height,BufferedImage.TYPE_INT_RGB);result.setRGB(0,0,width,height,rgb,0,width);return result;
+  // Native STB crop/resize avoids millions of individual Java pixel reads.
+  try(var resized=new NativeImage(image.getFormat(),width,height,false)){
+   image.resizeSubRectTo(crop.x(),crop.y(),crop.width(),crop.height(),resized);
+   var result=new BufferedImage(width,height,BufferedImage.TYPE_INT_RGB);
+   result.setRGB(0,0,width,height,resized.copyPixelsArgb(),0,width);return result;
+  }
  }
  void picture(DrawContext g,byte[] b,int y){picture(g,b,10,y,120,68,false);}
  void pictureAt(DrawContext g,byte[] b,int x,int y,int width,int height){picture(g,b,x,y,width,height,false);}
@@ -474,7 +483,7 @@ public class Phone implements ClientModInitializer {
   }
  }
  int count(){return switch(app){
-  case 0->apps.length;case 11->5;case 10->allNames().size();case 1,2->names().size();case 4->photos.size();case 5->feed.size();case 9->inbox.size();case 6->colors.length;case 14->5;case 12->groups.size()+invites.size();case 13->names().size();case 15,16->1;default->1;
+  case 0->apps.length;case 11->5;case 10->allNames().size();case 1,2->names().size();case 4->photos.size();case 5->feed.size();case 9->inbox.size();case 6->colors.length;case 14->5;case 17->Media.MENU.length;case 12->groups.size()+invites.size();case 13->names().size();case 15,16->1;default->1;
  };}
  void scroll(int step){
   if(app==8){sel=attachment==null?0:Math.floorMod(sel+step,4);return;}
@@ -483,6 +492,7 @@ public class Phone implements ClientModInitializer {
  void back(){
   if(app==7)closePhone();
   else if(app==0)closePhone();
+  else if(app==17){go(14);idx=3;}
   else if(app==11){review=null;go(3);}
   else if(app==8){go(attachment!=null?4:0);mc.setScreen(null);}
   else if(app==15){go(12);mc.setScreen(null);}
@@ -541,9 +551,10 @@ public class Phone implements ClientModInitializer {
     if(idx==0){accent=(accent+1)%colors.length;notifyUser("Warna diperbarui");}
     else if(idx==1){speakerVolume=speakerVolume>=100?20:speakerVolume+20;if(audio!=null)audio.setVolume(speakerVolume);notifyUser("Volume "+speakerVolume+"%");}
     else if(idx==2)notifyUser("Mic dikontrol lewat Simple Voice Chat (V)");
-    else if(idx==3){stream.cycle();saveVideoMode();notifyUser("Video: "+stream.label());}
+    else if(idx==3){go(17);for(int i=0;i<Media.MENU.length;i++)if(Media.MENU[i]==stream.mode)idx=i;}
     else notifyUser(blockedNames.isEmpty()?"Tidak ada blokir":"Gunakan Kontak untuk melihat status blokir");
    }
+   case 17->{stream.choose(Media.MENU[idx]);saveVideoMode();go(14);idx=3;notifyUser("Video: "+stream.label());}
    case 15->{
     if(draft.isBlank()){notifyUser("Masukkan nama");return;}
     if(editorMode==1)send(new Wire("gcreate","",draft,new byte[0]));
@@ -562,7 +573,7 @@ public class Phone implements ClientModInitializer {
   else if(app==4&&count()>0){var players=names();if(players.isEmpty()){notifyUser("Tidak ada kontak");return;}compose(players.getFirst(),photos.get(idx),0);}
   else if(app==5&&count()>0){beginComment(feed.get(idx).aux().split(":",3)[0]);}
   else if(app==6)go(14);
-  else if(app==7)big=!big;
+  else if(app==7){if(liveCall()){stream.cycle();saveVideoMode();notice="Kirim: "+stream.label();until=now()+2000;}else big=!big;}
   else if(app==8&&attachment!=null){var n=names();if(!n.isEmpty()){peer=n.get((n.indexOf(peer)+1+n.size())%n.size());}}
   else if(app==9&&!inbox.isEmpty()&&inbox.get(idx).data().length>0){addPhoto(inbox.get(idx).data());savePhotos();notifyUser("Foto disimpan");}
   else if(app==10&&count()>0){
@@ -643,7 +654,7 @@ public class Phone implements ClientModInitializer {
  String pageTitle(){return switch(app){
   case 1->apps[0];case 2->apps[1];case 3->apps[2];case 4->apps[3];case 5->apps[4];case 6->apps[5];
   case 7->"Video call";case 8->"Kirim";case 9->"Riwayat";case 10->apps[6];case 11->"Hasil foto";
-  case 12->apps[7];case 13->apps[8];case 14->"Setelan";case 15->editorMode==1?"Buat grup":"Undang anggota";case 16->"Komentar";default->"CrPhone";
+  case 12->apps[7];case 13->apps[8];case 14->"Setelan";case 15->editorMode==1?"Buat grup":"Undang anggota";case 16->"Komentar";case 17->"Kualitas video";default->"CrPhone";
  };}
  void draw(DrawContext g,int width,int height){
   int n=count();idx=Math.min(idx,Math.max(0,n-1));
@@ -742,14 +753,17 @@ public class Phone implements ClientModInitializer {
      if(fullCall){
       center(g,mc.textRenderer.trimToWidth(partner,120),25,white);
       center(g,"VIDEO CALL • "+callTimer(),38,0xff75d7c4);
-      var rs=Media.pixelSize(remote);if(rs!=null)center(g,rs.height()+"p / "+displayFps+" FPS",51,white);
+      var rs=Media.pixelSize(remote);
+      if(rs!=null)smallHint(g,"RX "+rs.height()+"p / "+displayFps+" FPS",49,white);
+      smallHint(g,String.format(java.util.Locale.ROOT,"%.1f Mbps • %s",displayKbps/1000.0,serverPing()),59,white);
+      smallHint(g,"TX "+stream.label(),109,white);
       if(preview!=null){
        box(g,83,67,50,36,0xd90b111b);localPicture(g,preview,86,70,44,25);
        label(g,"YOU",87,96,white);
       }
       box(g,10,166,120,19,0xb50b111b);
       center(g,voiceReady()?"Mic: SVC (V)":"Suara nonaktif",172,white);
-      smallHint(g,flipHint(),190,white);
+      smallHint(g,flipHint()+" • G Kualitas",190,white);
       box(g,10,202,120,19,0xffbd3652);center(g,"Delete • Akhiri",208,white);
       smallHint(g,"Z • Sembunyi",227,white);
      }else{
@@ -798,6 +812,15 @@ public class Phone implements ClientModInitializer {
      String[] settings={"Warna UI: "+new String[]{"Rose","Laguna","Iris","Ocean"}[accent],"Volume dering: "+speakerVolume+"%","Mikrofon: Simple Voice Chat","Video: "+stream.label(),"Blokir: "+blockedNames.size()+" pemain"};
      for(int i=0;i<settings.length;i++){box(g,9,45+i*27,122,24,i==idx?colors[accent]:0xff303950);label(g,mc.textRenderer.trimToWidth(settings[i],112),14,52+i*27,white);}
      center(g,"Klik • Ubah   G • Volume",190,dim);center(g,"Profil: klik avatar setelah foto",207,dim);
+    }
+    case 17->{
+     for(int i=0;i<Media.MENU.length;i++){
+      int mode=Media.MENU[i],y=44+i*19;
+      box(g,9,y,122,17,idx==i?colors[accent]:0xff303950);
+      label(g,Media.modeLabel(mode),14,y+4,white);
+      if(mode==stream.mode)label(g,"Aktif",98,y+4,white);
+     }
+     smallHint(g,"Klik • Pilih  /  Kanan • Kembali",222,dim);
     }
     case 15->{
      if(editorMode==2)center(g,"Grup: "+activeGroup,48,white);else center(g,"Nama grup baru",48,white);

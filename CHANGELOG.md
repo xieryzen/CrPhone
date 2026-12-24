@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0-beta.16 — Video Quality & Quick Start
+- Delapan preset video manual, 360p/15 sampai 1080p/60, dengan Auto adaptif.
+- Menu kualitas langsung, G saat panggilan untuk mengganti preset; statistik RX FPS, bitrate payload dan ping server, serta profil TX.
+- Crop/resize native STB, encoder JPEG dengan estimasi kualitas antar-frame dan validasi/dekode satu kali. Protokol tetap Motion JPEG; belum H.264 atau hardware encoder.
+- README dan ilustrasi UI diperbarui.
+
 ## 1.1.0-beta.15 — Fullscreen Camera & Notifications
 - Banner HUD bagian atas untuk pesan, foto, dan panggilan masuk, dengan nama kontak/grup/penelepon. Tetap berjalan tanpa membuka HP.
 - Prioritas panggilan masuk, pesan dibatasi dan kedaluwarsa otomatis; sinkronisasi riwayat tidak memunculkan banner.

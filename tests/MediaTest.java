@@ -49,13 +49,22 @@ public class MediaTest {
   assert Arrays.equals(photo,LocalPhotos.read(file).getFirst());assert LocalPhotos.read(file).size()==2;
   var stream=new Media.Stream();
   assert stream.profile()==Media.Profile.BALANCED;
-  for(int i=0;i<8;i++)stream.feedback(stream.profile().fps);
+  for(int i=0;i<10;i++)stream.feedback(stream.profile().fps);
   assert stream.profile()==Media.Profile.ULTRA;
   stream.feedback(10);stream.feedback(10);assert stream.profile()==Media.Profile.HIGH;
-  stream.mode=4;stream.reset();assert stream.profile().fps==60;
+  for(int i=0;i<12;i++)stream.feedback(0);
+  assert stream.profile()==Media.Profile.LOW15;
+  Set<Integer> modes=new HashSet<>();
+  for(int mode:Media.MENU){stream.choose(mode);assert modes.add(mode);assert stream.profile().budget<=Media.VIDEO_BUDGET;assert stream.profile().fps<=60;}
+  assert modes.size()==9;
+  stream.choose(5);assert stream.profile()==Media.Profile.LOW15;
+  stream.choose(8);assert stream.profile()==Media.Profile.FULLHD30;
+  stream.choose(4);assert stream.profile().fps==60;
+  stream.feedback(0);stream.feedback(0);assert stream.profile()==Media.Profile.ULTRA;
   long start=1_000_000_000L;int frames=0;
   for(int i=0;i<120;i++)if(stream.due(start+i*1_000_000_000L/120))frames++;
   assert frames==60:frames;
+  var encoder=new Media.Encoder();for(var profile:Media.Profile.values()){var small=Media.scale(image,profile.width,profile.width*9/16);var encoded=encoder.encode(small,profile.budget);assert encoded!=null&&encoded.length<=profile.budget;}
   var packet=Media.stream(image,Media.STREAM_BUDGET);assert packet!=null&&packet.length<=Media.STREAM_BUDGET;
   System.out.println("MediaTest OK: photo "+photo.length+" B, video "+decoded.getWidth()+"x"+decoded.getHeight()+" "+video.length+" B");
  }

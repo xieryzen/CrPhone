@@ -34,7 +34,7 @@ readme='''CrPhone oleh Xiero — Minecraft Java 1.21.11 / Fabric / Java 21
 4. Server membutuhkan CrPhone dan Fabric API; pasang Simple Voice Chat pada server dan kedua client untuk suara panggilan. Atur UDP SVC (default 24454). Tanpa SVC, chat, foto, dan video call tanpa suara tetap berfungsi.
 5. Backup lalu keluarkan JAR versi lama sebelum startup. Jangan campur versi.
 6. Tekan Z untuk membuka HP, V untuk setelan Simple Voice Chat.
-7. Tema > G > Video: pilih Auto, 480p/30, 720p/30, 720p/60 atau 1080p/60.
+7. Tema > G > Video: pilih Auto atau preset 360p/15 hingga 1080p/60. G saat video call mengganti preset.
    FPS dan kualitas aktual bergantung perangkat, shader, dan jaringan.
 Panduan lengkap: https://github.com/xieryzen/CrPhone/blob/main/README.md
 Simple Voice Chat oleh henkelmax diunduh dari Modrinth, bukan didistribusikan ulang.
