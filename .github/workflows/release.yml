@@ -8,7 +8,7 @@ on:
       release_tag:
         description: Release tag to receive the built assets
         required: true
-        default: v1.1.0-beta.10
+        default: v1.1.0
 
 permissions:
   contents: write
@@ -20,6 +20,8 @@ env:
 jobs:
   build:
     name: Build and upload JARs
+    # Stable releases must use the exact signed artifacts, never a CI rebuild.
+    if: contains(github.event.release.tag_name || inputs.release_tag, '-')
     runs-on: ubuntu-latest
     steps:
       - name: Check out the release source
