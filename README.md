@@ -5,10 +5,10 @@
 
 Chat · Kamera · Video Call · Feed · Kontak · Grup · Peta
 
-Minecraft **1.21.11** · Fabric · **v1.1.0-beta.16** · Dibuat oleh **Xiero**
+Minecraft **1.21.11** · Fabric · **v1.1.0** · Dibuat oleh **Xiero**
 
-<a href="https://github.com/xieryzen/CrPhone/releases/download/v1.1.0-beta.16/CrPhone-1.1.0-beta.16-Complete.zip"><img src="docs/tutorials/buttons/complete.png" alt="Unduh Complete ZIP" height="38"></a>
-<a href="https://github.com/xieryzen/CrPhone/releases/download/v1.1.0-beta.16/CrPhone-1.1.0-beta.16.mrpack"><img src="docs/tutorials/buttons/modpack.png" alt="Unduh Modpack" height="38"></a>
+<a href="https://github.com/xieryzen/CrPhone/releases/download/v1.1.0/CrPhone-1.1.0-Complete.zip"><img src="docs/tutorials/buttons/complete.png" alt="Unduh Complete ZIP" height="38"></a>
+<a href="https://github.com/xieryzen/CrPhone/releases/download/v1.1.0/CrPhone-1.1.0.mrpack"><img src="docs/tutorials/buttons/modpack.png" alt="Unduh Modpack" height="38"></a>
 <a href="https://github.com/xieryzen/CrPhone/releases"><img src="docs/tutorials/buttons/releases.png" alt="Semua rilis" height="38"></a>
 
 <a href="#pemasangan"><img src="docs/tutorials/buttons/install.png" alt="Pemasangan" height="30"></a>
@@ -169,7 +169,7 @@ Tema → G → Setelan → pilih Volume dering dan klik (atau G langsung). Konta
 | Video patah | Pilih Auto/360p/30, kurangi shader/render distance, cek CPU dan bandwidth. |
 | Crash setelah update | Hapus duplikat JAR; cek `logs/latest.log`. |
 
-**Update:** backup `world/crphone/` server dan `config/crphone/` client; stop, ganti JAR, start. Beta dipasang manual; updater stabil memerlukan manifest Ed25519 terverifikasi. Fabric API dan SVC dikelola launcher/installer.
+**Update:** backup `world/crphone/` server dan `config/crphone/` client; stop, ganti JAR, start. Rilis stabil mendukung unduh pembaruan dari GitHub dan verifikasi Ed25519 + SHA-256, backup JAR, lalu instal saat shutdown normal agar aktif pada startup berikutnya. Untuk mematikan updater, buat file `config/crphone/disable-updates`. Jika pembaruan gagal, lakukan penggantian JAR manual. Fabric API dan SVC dikelola launcher/installer.
 
 **Privasi:** operator server/relay dapat mengakses data tersimpan; komunikasi bukan end-to-end encrypted. Foto galeri disimpan lokal. CrPhone memakai POV Minecraft, bukan webcam.
 

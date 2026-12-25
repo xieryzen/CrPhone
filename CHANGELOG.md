@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 — Rilis stabil
+
+- Promosi fitur beta.16 menjadi rilis stabil; versi JAR, modpack, dan Complete ZIP diselaraskan.
+- README bahasa Indonesia dengan 16 GIF tutorial dan tombol navigasi/unduh.
+- Distribusi stabil menggunakan manifest Ed25519 dan SHA-256 untuk updater.
+
 ## 1.1.0-beta.16 — Video Quality & Quick Start
 - Delapan preset video manual, 360p/15 sampai 1080p/60, dengan Auto adaptif.
 - Menu kualitas langsung, G saat panggilan untuk mengganti preset; statistik RX FPS, bitrate payload dan ping server, serta profil TX.
